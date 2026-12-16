@@ -634,8 +634,52 @@ select.v-aguardando-terceiros { background: #fbd5bc !important; color: #7a2e00 !
 .b5-sem-acao { display: inline-flex; align-items: center; gap: 6px; color: var(--vermelho); font-weight: 700; }
 .alerta-alertaSemAcao { background: #fde4d4; color: #7a2e00; }
 
+/* ---------- Painel do setor (camada D) ---------- */
+.painel-numeros { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.numero-grande { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; border-top: 5px solid var(--azul-medio); }
+.numero-grande.numero-alerta { border-top-color: var(--vermelho); }
+.ng-valor { font-size: 44px; font-weight: 800; color: var(--azul); line-height: 1.05; }
+.numero-alerta .ng-valor { color: var(--vermelho); }
+.ng-rotulo { font-size: 16px; font-weight: 700; color: var(--texto); }
+.ng-detalhe { font-size: 14px; color: var(--texto-2); }
+.painel-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.painel-bloco { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 14px 18px 18px; }
+.painel-bloco.largo { grid-column: 1 / -1; }
+.painel-bloco h2 { font-size: 21px; margin-bottom: 4px; }
+.painel-frase { margin: 0 0 12px; color: var(--texto-2); }
+.painel-frase strong { font-size: 22px; color: var(--azul); }
+.painel-vazio { color: var(--texto-2); }
+.barra-empilhada { display: flex; gap: 2px; height: 34px; border-radius: 6px; overflow: hidden; }
+.be-seg { min-width: 4px; }
+.seg-vermelha { background: #C00000; }
+.seg-laranja { background: #ED7D31; }
+.seg-azul { background: #1F6FC5; }
+.seg-amarela { background: #F2C200; }
+.seg-nenhuma { background: #aab4c3; }
+.seg-azul-escuro { background: var(--azul-medio); }
+.legenda-painel { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 10px 0 0; font-size: 16px; }
+.legenda-painel li { display: inline-flex; align-items: center; gap: 6px; }
+.lp-cor { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.barras-h { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.barras-h li { display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr) max-content; gap: 10px; align-items: center; font-size: 15px; }
+.bh-rotulo { display: flex; align-items: center; gap: 6px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bh-trilho { background: #eef1f5; border-radius: 4px; height: 18px; }
+.bh-barra { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.bh-valor { color: var(--texto-2); white-space: nowrap; }
+.colunas-mes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; height: 220px; align-items: end; padding-top: 8px; }
+.cm-item { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.cm-barra { width: 70%; background: #4f7a58; border-radius: 4px 4px 0 0; min-height: 2px; }
+.cm-atual .cm-barra { background: #2E6B3A; }
+.cm-valor { font-weight: 800; font-size: 18px; color: var(--texto); }
+.cm-mes { font-size: 14px; color: var(--texto-2); }
+.grade-ind { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.grade-ind input { width: 100%; border: 2px solid var(--borda); border-radius: 7px; padding: 8px 10px; min-height: 46px; font-size: 20px; font-weight: 700; }
+:fullscreen body { overflow: auto; }
+
 /* ---------- Telas menores ---------- */
 @media (max-width: 1180px) {
+  .painel-numeros { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .painel-grade { grid-template-columns: 1fr; }
   .quadro-tarefas .coluna-tarefa { flex-basis: calc((100% - 24px) / 3); }
   .folha-colunas { grid-template-columns: 1fr; }
   .nova-tarefa { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -683,6 +727,10 @@ select.v-aguardando-terceiros { background: #fbd5bc !important; color: #7a2e00 !
   #modal.modal-largo .painel-com-lado { grid-template-columns: 1fr; }
   .chip-filtro { font-size: 15px; padding: 6px 12px; }
   .lista-entrada li { grid-template-columns: 1fr; }
+  .painel-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grade-ind { grid-template-columns: 1fr; }
+  .barras-h li { grid-template-columns: 1fr max-content; }
+  .barras-h .bh-trilho { grid-column: 1 / -1; grid-row: 2; }
   .entrada-botoes { grid-column: 1; grid-row: auto; justify-content: flex-start; }
   .status-botoes { grid-template-columns: 1fr 1fr; }
   .modal-rodape { justify-content: stretch; }
