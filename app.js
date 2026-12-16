@@ -131,17 +131,6 @@ function rotear() {
     location.replace('#/mural');
     return;
   }
-  // #/impressao/<nº do projeto | branco | novo>: prepara a folha A3 sem abrir a janela de impressão
-  if (tela === 'impressao') {
-    const chave = decodeURIComponent(partes[1] || '');
-    let p = null, branco = false;
-    if (chave === 'branco') { p = folhaEmBranco(); branco = true; }
-    else if (chave === 'novo') { p = projetoVazio(); p.numero = proximoNumero(); }
-    else p = estado.projetos.find(x => x.numero === chave || x.id === chave);
-    renderMural(); marcarAba('mural');
-    if (p) montarImpressao(p, branco);
-    return;
-  }
   if (tela === 'comercial') { renderComercial(); marcarAba('comercial'); return; }
   if (perfil === 'Comercial' && tela !== 'mural') { location.replace('#/comercial'); return; }
   renderMural();
@@ -949,163 +938,8 @@ function renderComercial() {
 }
 
 // =====================================================================
-// Impressão A3 paisagem (1 página, layout em milímetros)
-// Área útil: 404 x 281 mm. Esquerda: blocos 1 a 4. Direita: blocos 5 a 8.
-// Tabelas com número fixo de linhas para preencher à mão.
+// Impressão A3 (a folha é montada só em imprimir.html)
 // =====================================================================
-const LINHAS_IMP = { b2: 5, b3: 3, b4: 8, b5: 7, b6: 4 };
-
-function folhaEmBranco() {
-  const p = projetoVazio();
-  p.inicio = '';
-  return p;
-}
-
-function montarImpressao(p, branco = false) {
-  const t = (v) => (branco || vazio(v)) ? '' : esc(v);
-  const c = (v) => `<div class="c">${v}</div>`;
-  const st = (s) => (branco || vazio(s)) ? '' : 'st-' + classeDe(s);
-  const caixa = (v) => `<span class="imp-caixa">${!branco && v ? 'X' : ''}</span>`;
-
-  // Linhas de tabela: dados + linhas em branco até completar n
-  const linhas = (dados, n, ncol, fn) => {
-    const lista = branco ? [] : dados;
-    const excesso = lista.length > n ? lista.length - (n - 1) : 0;
-    const mostrar = excesso ? lista.slice(0, n - 1) : lista;
-    let h = mostrar.map((d, i) => `<tr>${fn(d, i).map(x => `<td class="${x.cls || ''}">${c(x.v ?? '')}</td>`).join('')}</tr>`).join('');
-    if (excesso) h += `<tr><td colspan="${ncol}">${c(`+ ${excesso} itens: veja no aplicativo`)}</td></tr>`;
-    for (let i = mostrar.length + (excesso ? 1 : 0); i < n; i++) h += `<tr>${'<td></td>'.repeat(ncol)}</tr>`;
-    return h;
-  };
-  const tabela = (cls, cols, corpo, cabecalho = true) => `
-    <div class="imp-tabwrap"><table class="imp-tab ${cls}">
-      <colgroup>${cols.map(([, w]) => `<col style="width:${(100 * w / cols.reduce((a, x) => a + x[1], 0)).toFixed(2)}%">`).join('')}</colgroup>
-      ${cabecalho ? `<thead><tr>${cols.map(([n]) => `<th>${n}</th>`).join('')}</tr></thead>` : ''}
-      <tbody>${corpo}</tbody>
-    </table></div>`;
-  const bloco = (n, titulo, corpo) => {
-    const qtd = branco ? 0 : p.anexos.filter(a => Number(a.bloco) === n).length;
-    return `<section class="imp-bloco imp-b${n}">
-      <h3><span class="imp-bn">${n}</span>${titulo}${qtd ? `<small>Anexos no aplicativo: ${qtd}</small>` : ''}</h3>
-      <div class="imp-corpo">${corpo}</div></section>`;
-  };
-  const rotR = (R) => R ? `<span class="imp-r ${nivelR(R).classe}">${R} ${nivelR(R).texto}</span>` : '';
-
-  // ---------- Barra de etapas e gates ----------
-  let barra = '';
-  for (let e = 0; e < ETAPAS.length; e++) {
-    if (e >= 2) {
-      const g = e - 2, G = p.gates[g];
-      barra += `
-        <div class="imp-gate ${st(G.status)}">
-          <div class="imp-cel-cab"><span class="imp-gs">${GATES[g].sigla}</span> ${GATES[g].nome}</div>
-          <div class="imp-st">${t(G.status)}</div>
-          <div class="imp-linha empilhada"><small>Aprovado por</small><span>${G.status === 'Aprovado' ? t(G.aprovadoPor) : ''}</span></div>
-          <div class="imp-linha"><small>Data</small><span>${G.status === 'Aprovado' ? t(fmtData(G.data)) : ''}</span></div>
-        </div>`;
-    }
-    const E = p.etapas[e];
-    barra += `
-      <div class="imp-etapa ${st(E.status)} ${!branco && e === p.etapaAtual ? 'atual' : ''}">
-        <div class="imp-cel-cab"><span class="imp-en">${e}</span> ${ETAPAS[e]}</div>
-        <div class="imp-st">${t(E.status)}${!branco && e === p.etapaAtual ? ' · atual' : ''}</div>
-        <div class="imp-linha"><small>Data</small><span>${t(fmtData(E.data))}</span></div>
-      </div>`;
-  }
-
-  // ---------- Blocos ----------
-  const pe = p.pedidoEspecial || {};
-  const b1 = `
-    <div class="imp-texto ${branco || vazio(p.b1_porque) ? 'pautado' : ''} ${p.tipo === 'Pedido especial' && !branco ? 'com-pe' : ''}">${t(p.b1_porque)}</div>
-    ${p.tipo === 'Pedido especial' && !branco ? `<div class="imp-pe"><b>Pedido especial</b> · Dá para fazer? ${t(pe.daParaFazer)} · Qual o risco? ${t(pe.qualRisco)} · Quantas horas? ${t(pe.quantasHoras)}</div>` : ''}`;
-
-  const b2 = tabela('t2', [['Requisito', 70], ['Meta medível', 82], ['Atingiu?', 22], ['Obs.', 26]],
-    linhas(p.b2_requisitos, LINHAS_IMP.b2, 4, q => [{ v: t(q.requisito) }, { v: t(q.meta) }, { v: t(q.atingiu), cls: st(q.atingiu) }, { v: t(q.obs) }]));
-
-  const b3 = tabela('t3', [['Opção', 52], ['Prós', 62], ['Contras', 62], ['Escolhida', 24]],
-    linhas(p.b3_opcoes, LINHAS_IMP.b3, 4, o => [{ v: t(o.opcao) }, { v: t(o.pros) }, { v: t(o.contras) }, { v: o.escolhida ? 'Sim' : 'Não', cls: o.escolhida ? 'st-sim' : '' }]));
-
-  const b4 = tabela('t4', [['Nº', 7], ['Tipo', 12], ['Risco', 32], ['O que pode acontecer', 40], ['G', 6], ['C', 6], ['R', 16], ['Como evitar', 31], ['Como testar', 31], ['R depois', 19]],
-    linhas(p.b4_riscos, LINHAS_IMP.b4, 10, (r, i) => [
-      { v: i + 1 }, { v: r.tipo === 'Processo' ? 'Proc.' : 'Prod.' }, { v: t(r.risco) }, { v: t(r.oQuePodeAcontecer) },
-      { v: t(r.g) }, { v: t(r.c) }, { v: rotR(calcR(r)) }, { v: t(r.comoEvitar) }, { v: t(r.comoTestar) }, { v: rotR(r.rDepois) }
-    ]));
-
-  const b5 = tabela('t5', [['O que fazer', 106], ['Quem', 34], ['Prazo', 28], ['Status', 32]],
-    linhas(p.b5_plano, LINHAS_IMP.b5, 4, a => [{ v: t(a.oQueFazer) }, { v: t(a.quem) }, { v: t(fmtData(a.prazo)) }, { v: t(a.status), cls: st(a.status) }]));
-
-  const pr = p.b6_prototipo;
-  const b6 = `
-    <div class="imp-checks">
-      <span>${caixa(pr.identificadoNaLinha)} Protótipo identificado na linha</span>
-      <span>${caixa(pr.tempoExtraPlanejado)} Tempo extra planejado</span>
-    </div>
-    ${tabela('t6', [['Risco nº', 20], ['Teste', 72], ['Resultado', 84], ['Passou?', 24]],
-      linhas(pr.testes, LINHAS_IMP.b6, 4, x => [{ v: t(x.riscoN) }, { v: t(x.teste) }, { v: t(x.resultado) }, { v: t(x.passou), cls: st(x.passou) }]))}`;
-
-  let b7c = '';
-  for (let i = 0; i < 5; i++) {
-    b7c += '<tr>' + [ITENS_B7[i], ITENS_B7[i + 5]].map(([k, n], j) =>
-      `<td>${c(`${i + 1 + j * 5}. ${n}`)}</td><td class="${st(p.b7_liberacao[k])}">${c(t(p.b7_liberacao[k]))}</td>`).join('') + '</tr>';
-  }
-  const b7 = tabela('t7', [['Item', 75], ['Status', 25], ['Item', 75], ['Status', 25]], b7c, false);
-
-  const a8 = p.b8_acompanhamento;
-  const b8 = `
-    <div class="imp-b8-linha">
-      <div class="imp-campo larg"><small>Primeiros carros (nº de série)</small><span>${t(a8.primeirosCarros)}</span></div>
-      <div class="imp-campo"><small>Reclamações em 30 dias</small><span>${t(a8.reclamacoes30)}</span></div>
-      <div class="imp-campo"><small>Reclamações em 180 dias</small><span>${t(a8.reclamacoes180)}</span></div>
-    </div>
-    <div class="imp-campo imp-licoes"><small>Lições aprendidas</small><div class="imp-texto ${branco || vazio(a8.licoes) ? 'pautado' : ''}">${t(a8.licoes)}</div></div>
-    <div class="imp-checks">
-      <span>${caixa(a8.riscosAtualizados)} Riscos atualizados</span>
-      <span>${caixa(a8.guiaAtualizado)} Guia atualizado</span>
-      <span class="imp-enc"><small>Encerrado em</small><span>${t(fmtData(a8.encerradoEm))}</span></span>
-    </div>`;
-
-  const meta = [t(p.metaTexto), t(fmtData(p.prazo))].filter(Boolean).join(' · ');
-  const cel = (rotulo, v) => `<td><small>${rotulo}</small><div class="v">${v}</div></td>`;
-
-  $('#impressao').innerHTML = `
-    <div class="imp">
-      <header class="imp-cab">
-        <span class="imp-logo"><img src="logo-si.png" alt="Santo Inácio Motorhomes"></span>
-        <h1>FOLHA DE PROJETO DE PRODUTO</h1>
-        <span class="imp-form">FR-ENG-001 · Rev. 0</span>
-        <span class="imp-num"><small>Nº</small>${t(p.numero)}</span>
-      </header>
-      <div class="imp-dados">
-        <table><colgroup><col style="width:27.7%"><col style="width:8.9%"><col style="width:9.9%"><col style="width:6.9%"><col style="width:17.8%"><col style="width:10.4%"><col style="width:18.4%"></colgroup>
-          <tr>${cel('Projeto', t(p.nome))}${cel('Tipo', t(p.tipo))}${cel('Origem', t(p.origem))}${cel('Início', t(fmtData(p.inicio)))}${cel('Meta/prazo', meta)}${cel('Responsável', t(p.responsavel))}${cel('Modelo(s)', t(p.modelos))}</tr>
-        </table>
-        <table><colgroup><col style="width:5.5%">${EQUIPE.map(() => '<col>').join('')}</colgroup>
-          <tr><td class="imp-equipe-rot"><b>Equipe</b></td>${EQUIPE.map(([k, n]) => cel(n, t(p.equipe[k]))).join('')}</tr>
-        </table>
-      </div>
-      <div class="imp-etapas">${barra}</div>
-      <div class="imp-colunas">
-        <div class="imp-col">
-          ${bloco(1, 'Por quê?', b1)}
-          ${bloco(2, 'Requisitos e metas', b2)}
-          ${bloco(3, 'Opções estudadas', b3)}
-          ${bloco(4, 'Análise prévia de riscos (FMEA simplificado) · R = G × C', b4)}
-        </div>
-        <div class="imp-col">
-          ${bloco(5, 'Plano de ação', b5)}
-          ${bloco(6, 'Protótipo e testes', b6)}
-          ${bloco(7, 'Industrialização e liberação', b7)}
-          ${bloco(8, 'Acompanhamento e lições', b8)}
-        </div>
-      </div>
-      <footer class="imp-rodape">
-        <span>FR-ENG-001 · Rev. 0 · Demonstração</span>
-        <span>G 1 incômodo · 2 reclamação/retrabalho · 3 segurança &nbsp;|&nbsp; C 1 rara · 2 pode acontecer · 3 vai acontecer &nbsp;|&nbsp; R 1–2 baixo · 3–4 médio · 6–9 alto</span>
-        <span>${branco ? 'Folha em branco' : 'Impresso em ' + fmtDataHora(new Date().toISOString())}</span>
-      </footer>
-    </div>`;
-}
-
 // Abre a página de impressão independente (imprimir.html) numa nova aba.
 // Grava antes, para a nova aba ler do localStorage as alterações ainda no temporizador do salvamento.
 function abrirImpressao(id) {
@@ -1115,11 +949,6 @@ function abrirImpressao(id) {
   if (!aba) aviso('O navegador bloqueou a nova aba. Permita pop-ups para este arquivo e tente de novo.');
 }
 
-function imprimir(p, branco = false) {
-  montarImpressao(p, branco);
-  esconderBalao();
-  setTimeout(() => window.print(), 120);
-}
 
 // =====================================================================
 // Balões de ajuda
@@ -1381,6 +1210,16 @@ document.addEventListener('click', ev => {
       break;
     }
 
+    case 'salvar-copia': salvarCopia(); break;
+    case 'abrir-copia': $('#arquivo-copia').value = ''; $('#arquivo-copia').click(); break;
+    case 'confirmar-abrir-copia':
+      if (copiaLida) {
+        estado = copiaLida; copiaLida = null;
+        gravar(); fecharModal();
+        aviso('Cópia aberta. Os projetos foram substituídos.');
+        if (location.hash === '#/mural' || location.hash === '') rotear(); else location.hash = '#/mural';
+      }
+      break;
     case 'restaurar':
       abrirModal('Restaurar dados de exemplo',
         '<p>Isto apaga tudo o que foi feito neste navegador e volta aos 5 projetos de exemplo.</p><p>Use antes de ensaiar ou de apresentar.</p>',
@@ -1397,6 +1236,11 @@ document.addEventListener('click', ev => {
 
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') { esconderBalao(); fecharModal(); return; }
+  // Ctrl+P (Cmd+P no Mac) na folha faz o mesmo que o botão "Imprimir A3"
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'p') {
+    const p = projetoAberto ? proj(projetoAberto) : null;
+    if (p) { ev.preventDefault(); abrirImpressao(p.numero || p.id); return; }
+  }
   const c = ev.target.closest && ev.target.closest('.cartao');
   if (c && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); abrirProjeto(c.dataset.id); }
   // Enter no formulário de anexo envia
@@ -1404,6 +1248,50 @@ document.addEventListener('keydown', ev => {
     ev.preventDefault();
     $('[data-acao="salvar-anexo"]').click();
   }
+});
+
+// =====================================================================
+// Cópia de segurança (arquivo .json no computador)
+// =====================================================================
+let copiaLida = null;   // dados lidos do arquivo, à espera da confirmação
+const qtdProjetos = (n) => `${n} ${n === 1 ? 'projeto' : 'projetos'}`;
+
+function salvarCopia() {
+  gravar();
+  const hoje = new Date();
+  const dia = [hoje.getFullYear(), String(hoje.getMonth() + 1).padStart(2, '0'), String(hoje.getDate()).padStart(2, '0')].join('-');
+  const copia = { app: 'folha-projeto-si', versao: 1, salvoEm: hoje.toISOString(), projetos: estado.projetos };
+  const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `folha-projeto-si-copia-${dia}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  aviso(`Cópia salva com ${qtdProjetos(estado.projetos.length)}. Guarde o arquivo numa pasta segura.`);
+}
+
+$('#arquivo-copia').addEventListener('change', ev => {
+  const arq = ev.target.files && ev.target.files[0];
+  if (!arq) return;
+  const leitor = new FileReader();
+  leitor.onload = () => {
+    let dados = null;
+    try { dados = JSON.parse(leitor.result); } catch (e) { dados = null; }
+    const projetos = dados && Array.isArray(dados.projetos) ? dados.projetos.filter(p => p && typeof p === 'object') : null;
+    if (!projetos || !projetos.length) {
+      abrirModal('Arquivo não reconhecido', '<p>Este arquivo não é uma cópia da Folha de Projeto. Escolha um arquivo salvo pelo botão "Salvar cópia".</p>');
+      return;
+    }
+    copiaLida = { projetos: projetos.map(completarProjeto) };
+    const quando = dados.salvoEm ? ` salva em ${esc(fmtDataHora(dados.salvoEm))}` : '';
+    abrirModal('Abrir cópia',
+      `<p>A cópia${quando} tem <strong>${qtdProjetos(projetos.length)}</strong>.</p>
+       <p>Abrir substitui o que está neste navegador (${qtdProjetos(estado.projetos.length)}). Se quiser guardar os atuais, clique antes em "Salvar cópia".</p>`,
+      '<button class="botao botao-perigo" data-acao="confirmar-abrir-copia">Abrir e substituir</button>');
+  };
+  leitor.readAsText(arq);
 });
 
 // =====================================================================

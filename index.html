@@ -36,7 +36,12 @@
 
   <footer class="rodape">
     <span>Folha de Projeto de Produto · FR-ENG-001 · Rev. 0 · Demonstração</span>
-    <button class="botao-link" data-acao="restaurar">Restaurar dados de exemplo</button>
+    <span class="rodape-botoes">
+      <button class="botao-link" data-acao="salvar-copia" data-ajuda="salvarCopia">Salvar cópia</button>
+      <button class="botao-link" data-acao="abrir-copia" data-ajuda="abrirCopia">Abrir cópia</button>
+      <button class="botao-link" data-acao="restaurar">Restaurar dados de exemplo</button>
+      <input type="file" id="arquivo-copia" accept=".json,application/json" hidden>
+    </span>
   </footer>
 
   <div id="balao" role="tooltip" hidden></div>
@@ -44,7 +49,7 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo"></div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <div id="impressao" aria-hidden="true"></div>
+  <div id="aviso-impressao">Para imprimir a Folha A3, abra o projeto e use o botão "Imprimir A3".</div>
 
   <script src="icones.js"></script>
   <script src="ajuda.js"></script>
