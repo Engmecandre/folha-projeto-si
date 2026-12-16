@@ -321,7 +321,8 @@ input, select, textarea { scroll-margin-top: 200px; scroll-margin-bottom: 80px; 
 .t-b3 th:nth-child(4) { width: 96px; }
 .t-b5 th:nth-child(2) { width: 120px; }
 .t-b5 th:nth-child(3) { width: 160px; }
-.t-b5 th:nth-child(4) { width: 175px; }
+.t-b5 { min-width: 720px; }
+.t-b5 th:nth-child(4) { width: 210px; }
 .t-b6 th:nth-child(1) { width: 150px; }
 .t-b6 th:nth-child(4) { width: 118px; }
 .linha-escolhida td { background: #eef7ee; }
@@ -472,9 +473,91 @@ select.sel-r-muito-alto { background: var(--vermelho) !important; color: #fff !i
 .rodape-botoes { display: flex; gap: 12px; flex-wrap: wrap; }
 #aviso-impressao { display: none; }
 
+/* ---------- Kanban de tarefas ---------- */
+.nova-tarefa {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; align-items: end;
+  background: #fff; border: 2px solid var(--azul-claro); border-left: 6px solid var(--laranja); border-radius: var(--raio);
+  padding: 12px 14px; margin-bottom: 14px; box-shadow: var(--sombra);
+}
+.nova-tarefa input, .nova-tarefa select { width: 100%; border: 2px solid var(--borda); border-radius: 7px; padding: 8px 10px; background: #fff; min-height: 46px; }
+.nova-tarefa .nt-titulo { grid-column: span 2; }
+.nova-tarefa .nt-titulo input { font-size: 18px; font-weight: 600; }
+.nova-tarefa .nt-titulo .rotulo { color: var(--azul); font-weight: 700; }
+.nt-botoes { display: flex; gap: 8px; }
+.nt-botoes .botao, .nt-botoes .botao-sec { min-height: 46px; white-space: nowrap; }
+.filtro-check { align-self: flex-end; padding-bottom: 10px; color: var(--texto-2); font-size: 15px; }
+.filtro-check input { width: 24px; height: 24px; accent-color: var(--laranja); }
+
+.resumo-tarefas { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: -4px 0 12px; font-size: 16px; color: var(--texto-2); }
+.resumo-tarefas > span { display: inline-flex; align-items: center; gap: 6px; }
+.resumo-tarefas .resumo-alerta { color: var(--vermelho); font-weight: 700; }
+.resumo-tarefas .resumo-atencao { color: #7a2e00; font-weight: 700; }
+.resumo-filtro { background: var(--azul-claro); padding: 2px 10px; border-radius: 999px; }
+.resumo-filtro .botao-link { padding: 2px; }
+
+.quadro-tarefas { gap: 12px; }
+.coluna-tarefa { min-width: 250px; }
+.coluna-tarefa .coluna-cab { min-height: 50px; font-size: 18px; }
+.coluna-tarefa.st-em-andamento .coluna-cab { background: var(--azul-medio); }
+.coluna-tarefa.st-aguardando-terceiros .coluna-cab { background: var(--laranja-escuro); }
+.coluna-tarefa.st-feito .coluna-cab { background: #2E6B3A; }
+.coluna-tarefa.alvo { border-color: var(--laranja); background: #fbe9dd; }
+.coluna-tarefa .coluna-cartoes .botao-link { align-self: center; }
+
+.cartao-tarefa {
+  background: #fff; border-radius: 8px; padding: 10px 12px; box-shadow: var(--sombra); cursor: pointer;
+  border-left: 8px solid #c3cad6; display: flex; flex-direction: column; gap: 6px;
+}
+.cartao-tarefa:hover { box-shadow: 0 0 0 2px var(--azul-medio), var(--sombra); }
+.cartao-tarefa[draggable="true"] { cursor: grab; }
+.cartao-tarefa.arrastando { opacity: .45; }
+.cartao-tarefa.pri-vermelha { border-left-color: #C00000; }
+.cartao-tarefa.pri-laranja { border-left-color: #ED7D31; }
+.cartao-tarefa.pri-amarela { border-left-color: #F2C200; }
+.cartao-tarefa.feita { background: #f6faf6; }
+.cartao-tarefa.feita .cartao-nome { color: var(--texto-2); }
+.selo-projeto { background: var(--azul); color: #fff; }
+.selo-rotina { background: #e3e7ee; color: var(--texto); }
+.selo-pri.pri-vermelha { background: #C00000; color: #fff; }
+.selo-pri.pri-laranja { background: #ED7D31; color: #fff; }
+.selo-pri.pri-amarela { background: #F2C200; color: #2b2300; }
+.etiqueta-cat { background: var(--azul-claro); color: var(--azul); align-self: flex-start; font-size: 14px; }
+.cartao-aguardando { display: flex; gap: 6px; align-items: flex-start; font-size: 15px; font-weight: 600; color: #7a2e00; background: #fdf0e6; border-radius: 6px; padding: 4px 8px; }
+.alerta-tAlertaPrazo { background: #f9d3d9; color: var(--vermelho); }
+.alerta-tAlertaParada { background: #fde4d4; color: #7a2e00; }
+
+/* Painel da tarefa */
+.painel-tarefa { display: flex; flex-direction: column; gap: 12px; }
+.rotulo-status { display: inline-flex; align-items: center; gap: 6px; cursor: help; }
+.status-botoes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: -6px; }
+.status-botao {
+  min-height: 52px; border-radius: 8px; border: 2px solid var(--borda); background: #fff; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; line-height: 1.15; text-align: center;
+}
+.status-botao:hover:not(:disabled) { border-color: var(--azul); }
+.status-botao.ativo { color: #fff; border-color: transparent; }
+.status-botao.ativo.st-a-fazer { background: var(--azul); }
+.status-botao.ativo.st-em-andamento { background: var(--azul-medio); }
+.status-botao.ativo.st-aguardando-terceiros { background: var(--laranja-escuro); }
+.status-botao.ativo.st-feito { background: #2E6B3A; }
+.status-botao:disabled { cursor: default; }
+.painel-link { margin: -4px 0 0; }
+.painel-link a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.painel-historico summary { cursor: pointer; font-weight: 600; color: var(--azul); }
+.painel-historico ul { list-style: none; padding: 0; margin: 8px 0 0; font-size: 15px; display: flex; flex-direction: column; gap: 4px; }
+.painel-historico li span { color: var(--texto-2); }
+.botao-excluir { margin-right: auto; }
+.rodape-salvo { display: inline-flex; align-items: center; gap: 6px; color: var(--verde-txt); font-size: 15px; font-weight: 600; margin-right: auto; }
+.b5-rodape { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.b5-rodape .botao-link { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; }
+select.v-aguardando-terceiros { background: #fbd5bc !important; color: #7a2e00 !important; font-weight: 700; }
+
 /* ---------- Telas menores ---------- */
 @media (max-width: 1180px) {
   .folha-colunas { grid-template-columns: 1fr; }
+  .nova-tarefa { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nova-tarefa .nt-titulo { grid-column: 1 / -1; }
+  .nt-botoes { grid-column: span 2; }
   .grade-cab { grid-template-columns: repeat(3, 1fr); }
   .grade-equipe { grid-template-columns: repeat(3, 1fr); }
 }
@@ -486,8 +569,8 @@ select.sel-r-muito-alto { background: var(--vermelho) !important; color: #fff !i
   .marca-txt small { display: none; }
   .logo-caixa img { height: 30px; }
   .topo-dir { margin-left: 0; width: 100%; justify-content: space-between; }
-  .abas { width: 100%; }
-  .abas a { flex: 1; text-align: center; }
+  .abas { width: 100%; flex-wrap: wrap; }
+  .abas a { flex: 1 1 auto; text-align: center; padding: 8px 10px; }
   .coluna { flex: 0 0 82vw; min-width: 0; scroll-snap-align: start; }
   .quadro { scroll-snap-type: x mandatory; }
   .busca-caixa, .filtro select { min-width: 0; width: 100%; }
@@ -508,6 +591,13 @@ select.sel-r-muito-alto { background: var(--vermelho) !important; color: #fff !i
   .historico-lista li { grid-template-columns: 1fr; gap: 0; }
   .fixo-topo { position: static; }
   .fixo-topo #prox-passo { position: sticky; top: 0; }
+  .nova-tarefa { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 12px; }
+  .nt-botoes { grid-column: 1 / -1; }
+  .nova-tarefa .nt-opcional { display: none; }
+  .nt-botoes .botao, .nt-botoes .botao-sec { flex: 1; justify-content: center; }
+  .coluna-tarefa { min-width: 0; }
+  .status-botoes { grid-template-columns: 1fr 1fr; }
+  .modal-rodape { justify-content: stretch; }
 }
 
 .botoes-mural { display: flex; gap: 10px; flex-wrap: wrap; }
