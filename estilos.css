@@ -552,8 +552,59 @@ select.sel-r-muito-alto { background: var(--vermelho) !important; color: #fff !i
 .b5-rodape .botao-link { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; }
 select.v-aguardando-terceiros { background: #fbd5bc !important; color: #7a2e00 !important; font-weight: 700; }
 
+/* ---------- Prioridade por tema, filtros rápidos e meses (camadas A e B) ---------- */
+.cartao-tarefa.pri-azul { border-left-color: #1F6FC5; }
+.selo-pri.pri-azul { background: #1F6FC5; color: #fff; }
+.selo-pri.pri-nenhuma { background: #e6eaf0; color: var(--texto-2); }
+.selo-tema { background: #fff3e8; color: #7a2e00; border: 1px solid #f0c7a6; }
+.filtros-rapidos { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
+.chip-filtro {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 16px; border-radius: 999px;
+  border: 2px solid var(--azul-medio); background: #fff; color: var(--azul); font-weight: 700; font-size: 16px; cursor: pointer;
+}
+.chip-filtro:hover { background: var(--azul-claro); }
+.chip-filtro.ativo { background: var(--azul); border-color: var(--azul); color: #fff; }
+.botao-meses { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; margin-left: auto; }
+/* 3 colunas de trabalho + o mês atual cabem na tela; meses anteriores ficam à direita (rolar) */
+.quadro-tarefas .coluna-tarefa { flex: 0 0 calc((100% - 36px) / 4); }
+.coluna-tarefa.mes-anterior { opacity: .92; }
+.coluna-tarefa.mes-anterior .coluna-cab { background: #4f7a58; }
+.painel-prioridade { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 0 !important; font-weight: 600; color: var(--texto-2); }
+#modal.modal-largo .modal { width: min(1060px, 100%); }
+.painel-com-lado { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+#modal.modal-largo .painel-com-lado { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); }
+.parecidas { background: #f3f7fc; border: 2px solid var(--azul-claro); border-radius: var(--raio); padding: 12px 14px; align-self: start; }
+#nt-parecidas .parecidas { margin: -6px 0 16px; }
+.parecidas h3 { display: flex; align-items: center; gap: 6px; font-size: 18px; margin-bottom: 8px; }
+.parecidas ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.parecidas li { display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid #dde5f0; }
+.parecidas li:last-child { border-bottom: 0; padding-bottom: 0; }
+.parecidas a { font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.parecida-info { font-size: 14px; color: var(--texto-2); }
+.parecida-obs { font-size: 15px; color: var(--texto); }
+.parecida-dica { font-size: 14px; color: var(--texto-2); margin: 8px 0 0; }
+/* Tela Prioridades */
+.legenda-cores { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.legenda-cores .selo { font-size: 15px; padding: 4px 12px; }
+.tabela-rolagem { overflow-x: auto; background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); }
+.tabela-temas { width: 100%; border-collapse: collapse; font-size: 16px; }
+.tabela-temas th { background: var(--azul); color: #fff; text-align: left; padding: 10px; white-space: nowrap; }
+.tabela-temas td { padding: 8px 10px; border-bottom: 1px solid #e3e7ee; vertical-align: middle; }
+.tabela-temas select, .tabela-temas input[type="text"] { border: 2px solid var(--borda); border-radius: 7px; padding: 6px 8px; min-height: 42px; background: #fff; width: 100%; }
+.tabela-temas td.tema-nome { min-width: 220px; }
+.tabela-temas td.tema-nome input { font-weight: 700; }
+.tema-area { display: block; font-size: 13px; color: var(--texto-2); margin-top: 2px; }
+.tema-nota { font-size: 22px; font-weight: 800; color: var(--azul); text-align: center; }
+.tema-tarefas { white-space: nowrap; }
+.tema-tarefas a { display: block; font-weight: 700; }
+.tema-tarefas span { font-size: 14px; color: var(--texto-2); }
+.tema-encerrado { opacity: .55; }
+.ciclos { margin-top: 20px; }
+.ciclos h2 { font-size: 20px; margin-bottom: 6px; }
+
 /* ---------- Telas menores ---------- */
 @media (max-width: 1180px) {
+  .quadro-tarefas .coluna-tarefa { flex-basis: calc((100% - 24px) / 3); }
   .folha-colunas { grid-template-columns: 1fr; }
   .nova-tarefa { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nova-tarefa .nt-titulo { grid-column: 1 / -1; }
@@ -596,6 +647,9 @@ select.v-aguardando-terceiros { background: #fbd5bc !important; color: #7a2e00 !
   .nova-tarefa .nt-opcional { display: none; }
   .nt-botoes .botao, .nt-botoes .botao-sec { flex: 1; justify-content: center; }
   .coluna-tarefa { min-width: 0; }
+  .quadro-tarefas .coluna-tarefa { flex: 0 0 82vw; }
+  #modal.modal-largo .painel-com-lado { grid-template-columns: 1fr; }
+  .chip-filtro { font-size: 15px; padding: 6px 12px; }
   .status-botoes { grid-template-columns: 1fr 1fr; }
   .modal-rodape { justify-content: stretch; }
 }
