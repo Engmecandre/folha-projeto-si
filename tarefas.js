@@ -172,6 +172,7 @@ function renderTarefas() {
           <p class="sub">O dia a dia da Engenharia, com as prioritárias no topo. ${ed ? 'Arraste a tarefa para mudar o status. No celular, toque na tarefa.' : 'Toque numa tarefa para ver os detalhes.'}
             Projetos grandes ficam no <a href="#/mural">Mural de projetos</a>; as notas dos temas, em <a href="#/temas">Prioridades</a>.</p>
         </div>
+        <a class="botao-sec" href="#/revisao" data-acao="rev-abrir" data-quem="${esc(filtrosTarefa.quem)}" data-ajuda="revisaoSemanal">${icone('check')} Revisão semanal</a>
       </div>
 
       ${ed ? `
@@ -211,6 +212,7 @@ function renderTarefas() {
       <div class="filtros-rapidos" role="group" aria-label="Filtros rápidos">
         ${FILTROS_RAPIDOS.map(([k, txt, aj]) => `<button type="button" class="chip-filtro ${filtrosTarefa.rapidos[k] ? 'ativo' : ''}" data-acao="t-filtro-rapido" data-filtro="${k}" aria-pressed="${!!filtrosTarefa.rapidos[k]}" data-ajuda="${aj}">${filtrosTarefa.rapidos[k] ? icone('check') : ''}${esc(txt)}</button>`).join('')}
       </div>
+      <div id="faixa-revisao"></div>
       <div id="resumo-tarefas" class="resumo-tarefas" role="status"></div>
       <div class="quadro quadro-tarefas" id="quadro-tarefas"></div>
     </section>`;
@@ -295,6 +297,7 @@ function renderQuadroTarefas() {
     h += colunaTarefaHTML('Feito', col, `Feito · ${nomeMes(m)}`, i === 0 ? 'mes-atual' : 'mes-anterior');
   });
   $('#quadro-tarefas').innerHTML = h;
+  if ($('#faixa-revisao')) $('#faixa-revisao').innerHTML = faixaRevisaoHTML();
 
   const abertas = todas.filter(x => x.t.status !== 'Feito' && !estaBloqueada(x.t));
   const nDepois = todas.filter(x => estaBloqueada(x.t)).length;
@@ -414,6 +417,7 @@ function mudarStatus(achado, novo) {
   registrarTarefa(t, `Mudou de "${antes}" para "${novo}"`);
   if (p && novo === 'Feito') registrar(p, `Concluiu a tarefa "${t.oQueFazer.slice(0, 50)}"`);
   avisarLiberadas(t);
+  if (novo === 'Em andamento') avisoLimiteAndamento(t);
   salvar();
   return true;
 }
