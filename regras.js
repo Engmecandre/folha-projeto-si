@@ -55,7 +55,7 @@ function novoId() { return 'p' + Date.now().toString(36) + Math.random().toStrin
 function projetoVazio() {
   return {
     id: novoId(), numero: '', nome: '', tipo: '', origem: '', sigiloso: false,
-    inicio: hojeISO(), prazo: '', metaTexto: '', responsavel: '', modelos: '',
+    inicio: hojeISO(), prazo: '', metaTexto: '', responsavel: '', modelos: '', tema: '',
     equipe: { estruturaEletrica: '', carroceriaComponentes: '', mobiliario: '', visual: '', processos: '' },
     etapaAtual: 0,
     etapas: ETAPAS.map((_, i) => ({ status: i === 0 ? 'Em andamento' : 'Não iniciada', data: '' })),

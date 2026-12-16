@@ -35,11 +35,18 @@ function carregar() {
   } else {
     // Dados salvos por versões anteriores podem não ter campos novos: completa sem alterar o que já existe
     estado.projetos = estado.projetos.filter(p => p && typeof p === 'object').map(completarProjeto);
+    completarTemas(estado);
     if (!Array.isArray(estado.tarefas)) {
       // Primeira vez com o Kanban de tarefas: traz as tarefas de exemplo (e as liga aos projetos de exemplo, se existirem)
       estado.tarefas = criarTarefasExemplo(estado.projetos);
     } else {
       estado.tarefas = estado.tarefas.filter(t => t && typeof t === 'object').map(completarTarefa);
+    }
+    // Primeira vez com os temas de prioridade: traz o 1º ciclo e importa o Plano de Ação da Qualidade de 04/12
+    if (!estado.planoImportado) {
+      const ja = new Set(estado.tarefas.map(t => t.origem + '|' + t.oQueFazer));
+      criarTarefasPlano().forEach(t => { if (!ja.has(t.origem + '|' + t.oQueFazer)) estado.tarefas.push(t); });
+      estado.planoImportado = true;
     }
     gravar();
   }
@@ -47,6 +54,15 @@ function carregar() {
     const pf = localStorage.getItem(CHAVE_PERFIL);
     if (PERFIS.includes(pf)) perfil = pf;
   } catch (e) { /* sem armazenamento: segue com Engenharia */ }
+}
+
+// Temas de prioridade e ciclos (dados antigos não têm)
+function completarTemas(e) {
+  if (!Array.isArray(e.temas)) e.temas = criarTemasExemplo();
+  e.temas = e.temas.filter(x => x && typeof x === 'object' && x.id);
+  if (!Array.isArray(e.ciclos)) e.ciclos = [];
+  if (!e.cicloAtual || !e.cicloAtual.data) e.cicloAtual = Object.assign({}, CICLO_1);
+  return e;
 }
 
 // Completa um projeto salvo com os campos do modelo atual (projetoVazio), mantendo os valores existentes.
@@ -141,6 +157,14 @@ function rotear() {
   }
   if (tela === 'comercial') { renderComercial(); marcarAba('comercial'); return; }
   if (perfil === 'Comercial' && tela !== 'mural') { location.replace('#/comercial'); return; }
+  if (tela === 'temas') { renderTemas(); marcarAba('temas'); return; }
+  if (tela === 'tarefa') {
+    // #/tarefa/<id> abre o Kanban com o painel da tarefa (usado pelos links "parecidas já concluídas")
+    renderTarefas();
+    marcarAba('tarefas');
+    if (partes[1]) abrirTarefa(partes[1]);
+    return;
+  }
   if (tela === 'tarefas') {
     // #/tarefas/<id do projeto> abre o Kanban já filtrado pelo projeto
     if (partes[1]) filtrosTarefa.projeto = partes[1] === ROTINA || (proj(partes[1]) && visivel(proj(partes[1]))) ? partes[1] : '';
@@ -460,6 +484,7 @@ function renderFolha(p, focoId = null, paraTopo = false) {
           ${campo({ id: 'f-metaTexto', c: 'metaTexto', rotulo: 'Meta', ajuda: 'prazo', valor: p.metaTexto, ph: 'Ex.: Expo Motorhome 2026' })}
           ${campo({ id: 'f-responsavel', c: 'responsavel', rotulo: 'Responsável', ajuda: 'responsavel', valor: p.responsavel })}
           ${campo({ id: 'f-modelos', c: 'modelos', rotulo: 'Modelo(s)', ajuda: 'modelos', valor: p.modelos, ph: 'Ex.: SI 8.5 e SI 8.9' })}
+          ${campo({ id: 'f-tema', c: 'tema', rotulo: 'Tema de qualidade', ajuda: 'temaProjeto', valor: p.tema, tipo: 'select', opcoes: [['', 'Sem tema'], ...temasOrdenados((estado.temas || []).filter(x => x.ativo !== false || x.id === p.tema)).map(x => [x.id, x.nome + (notaTema(x) !== null ? ' · nota ' + notaTema(x) : '')])] })}
           ${campo({ id: 'f-sigiloso', c: 'sigiloso', rotulo: 'Sigiloso (só a Engenharia vê)', ajuda: 'sigiloso', valor: p.sigiloso, tipo: 'checkbox' })}
         </div>
         <fieldset class="equipe" data-ajuda="equipe">
@@ -808,6 +833,7 @@ function atualizarTela() {
 // =====================================================================
 function abrirModal(titulo, corpo, botoes = '', focoSeletor = null) {
   const m = $('#modal');
+  m.classList.remove('modal-largo');
   $('.modal', m).innerHTML = `
     <header class="modal-cab"><h2 id="modal-titulo">${titulo}</h2>
       <button class="botao-icone" data-acao="fechar-modal" aria-label="Fechar">${icone('x')}</button></header>
@@ -1297,7 +1323,8 @@ function salvarCopia() {
   gravar();
   const hoje = new Date();
   const dia = [hoje.getFullYear(), String(hoje.getMonth() + 1).padStart(2, '0'), String(hoje.getDate()).padStart(2, '0')].join('-');
-  const copia = { app: 'folha-projeto-si', versao: 2, salvoEm: hoje.toISOString(), projetos: estado.projetos, tarefas: estado.tarefas };
+  const copia = { app: 'folha-projeto-si', versao: 3, salvoEm: hoje.toISOString(), projetos: estado.projetos, tarefas: estado.tarefas,
+    temas: estado.temas, ciclos: estado.ciclos, cicloAtual: estado.cicloAtual, planoImportado: !!estado.planoImportado };
   const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
@@ -1323,7 +1350,9 @@ $('#arquivo-copia').addEventListener('change', ev => {
     }
     // Cópias antigas (versão 1) não têm tarefas de rotina: as ações dos projetos vêm no bloco 5
     const tarefas = Array.isArray(dados.tarefas) ? dados.tarefas.filter(t => t && typeof t === 'object').map(completarTarefa) : [];
-    copiaLida = { projetos: projetos.map(completarProjeto), tarefas };
+    // Cópias antigas (até a versão 2) não têm temas: ficam com os temas do 1º ciclo, sem importar o plano de novo
+    copiaLida = completarTemas({ projetos: projetos.map(completarProjeto), tarefas,
+      temas: dados.temas, ciclos: dados.ciclos, cicloAtual: dados.cicloAtual, planoImportado: true });
     const quando = dados.salvoEm ? ` salva em ${esc(fmtDataHora(dados.salvoEm))}` : '';
     abrirModal('Abrir cópia',
       `<p>A cópia${quando} tem <strong>${qtdProjetos(projetos.length)}</strong> e <strong>${qtdTarefas(contarTarefas(copiaLida))}</strong>.</p>

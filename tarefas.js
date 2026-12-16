@@ -10,23 +10,40 @@ const CATEGORIAS = [
   'Qualidade e reclamação', 'Pedido especial', 'Desenho e ajuste', 'Suporte à linha', 'Melhoria',
   'P&D e testes', 'Cadastro e estrutura', 'Instrução de trabalho', 'Fornecedor e compras', 'Reunião e rotina', 'Outros'
 ];
-// Priorização colorida pedida pelo Diretor Industrial
+// Cor escolhida à mão no painel da tarefa. "Automática" = herda do tema (temas.js) ou azul se for pedido especial.
 const PRIORIDADES = [
-  ['', 'Normal (sem cor)'],
-  ['vermelha', 'Vermelha · urgente'],
-  ['laranja', 'Laranja · alta'],
-  ['amarela', 'Amarela · média']
+  ['', 'Automática (do tema)'],
+  ['vermelha', 'Vermelho'],
+  ['laranja', 'Laranja'],
+  ['amarela', 'Amarelo'],
+  ['azul', 'Azul (pedido especial)'],
+  ['nenhuma', 'Sem cor']
 ];
-const ORDEM_PRIORIDADE = { vermelha: 0, laranja: 1, amarela: 2, '': 3 };
 const DIAS_PARADA = 15;        // sem nenhuma mudança há mais que isso = "parada"
 const PRAZO_PADRAO = 7;        // prazo sugerido para tarefa nova (dias)
-const DIAS_FEITO_VISIVEL = 14; // a coluna Feito mostra só as recentes
 const ROTINA = 'rotina';
 const CHAVE_ULTIMOS = 'folhaSI.tarefaUltimos';
-const PESSOAS_PADRAO = ['André', 'Marcos', 'Gustavo', 'Arthur'];
+const CHAVE_FILTRO_QUEM = 'folhaSI.filtroQuem';
+// Nomes de exemplo com uma letra trocada por número (o repositório é público durante o desenvolvimento)
+const PESSOAS_PADRAO = ['Andr3', 'Marc0s', 'Gust4vo', '4rthur'];
 
-const filtrosTarefa = { quem: '', projeto: '', busca: '', soAlertas: false };
-let feitoCompleto = false;
+// Botões de filtro rápido: [chave, texto, ajuda]
+const FILTROS_RAPIDOS = [
+  ['atrasadas', 'Atrasadas', 'tfAtrasadas'],
+  ['semana', 'Vencem esta semana', 'tfSemana'],
+  ['prioritarias', 'Prioritárias', 'tfPrioritarias'],
+  ['pedidos', 'Pedidos especiais', 'tfPedidos'],
+  ['paradas', 'Paradas', 'tfParadas'],
+  ['aguardando', 'Aguardando terceiros', 'tfAguardando'],
+  ['semPrazo', 'Sem prazo', 'tfSemPrazo']
+];
+const filtrosTarefa = { quem: lerFiltroQuem(), projeto: '', tema: '', busca: '', rapidos: {} };
+function lerFiltroQuem() { try { return localStorage.getItem(CHAVE_FILTRO_QUEM) || ''; } catch (e) { return ''; } }
+function gravarFiltroQuem(v) { try { localStorage.setItem(CHAVE_FILTRO_QUEM, v); } catch (e) { /* ignora */ } }
+function limparFiltrosTarefa() {
+  Object.assign(filtrosTarefa, { quem: '', projeto: '', tema: '', busca: '', rapidos: {} });
+  gravarFiltroQuem('');
+}
 let tarefaArrastada = null;
 let tarefaAberta = null;   // id da tarefa no painel
 
@@ -41,7 +58,7 @@ function tarefaVazia() {
   const agora = new Date().toISOString();
   return {
     id: novoIdTarefa(), oQueFazer: '', quem: '', prazo: '', status: 'A fazer',
-    categoria: '', prioridade: '', aguardando: '', obs: '',
+    categoria: '', prioridade: '', tema: '', origem: '', aguardando: '', obs: '',
     criadaEm: agora, atualizadaEm: agora, feitaEm: '', historico: []
   };
 }
@@ -74,10 +91,13 @@ function acharTarefa(id) {
   return null;
 }
 
+// "Raf4el / Di3go" = duas pessoas: a tarefa aparece no filtro de cada uma
+function nomesDe(quem) { return String(quem || '').split(/\s*[\/,;]\s*|\s+e\s+/).map(x => x.trim()).filter(x => x && x !== 'Todos'); }
 function pessoasConhecidas() {
   const s = new Set(PESSOAS_PADRAO);
-  estado.projetos.forEach(p => { if (!vazio(p.responsavel)) s.add(p.responsavel.trim()); p.b5_plano.forEach(t => !vazio(t.quem) && s.add(t.quem.trim())); });
-  estado.tarefas.forEach(t => !vazio(t.quem) && s.add(t.quem.trim()));
+  const add = (q) => nomesDe(q).forEach(n => s.add(n));
+  estado.projetos.forEach(p => { add(p.responsavel); p.b5_plano.forEach(t => add(t.quem)); });
+  estado.tarefas.forEach(t => add(t.quem));
   return [...s].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 function projetosAbertos() {
@@ -131,20 +151,24 @@ function renderTarefas() {
   const pessoas = pessoasConhecidas();
   const abertos = projetosAbertos();
   if (filtrosTarefa.projeto && filtrosTarefa.projeto !== ROTINA && !abertos.concat(estado.projetos.filter(visivel)).some(p => p.id === filtrosTarefa.projeto)) filtrosTarefa.projeto = '';
+  if (filtrosTarefa.quem && !pessoas.includes(filtrosTarefa.quem)) filtrosTarefa.quem = '';
+  if (filtrosTarefa.tema && !temaPorId(filtrosTarefa.tema)) filtrosTarefa.tema = '';
   const projUlt = u.projeto === ROTINA || abertos.some(p => p.id === u.projeto) ? u.projeto : ROTINA;
   const opcoesProjeto = (sel, comTodos) => `
     ${comTodos ? `<option value="" ${sel === '' ? 'selected' : ''}>Todos</option>` : ''}
-    <option value="${ROTINA}" ${sel === ROTINA ? 'selected' : ''}>Rotina/Suporte</option>
+    <option value="${ROTINA}" ${sel === ROTINA ? 'selected' : ''}>${comTodos ? 'Sem projeto (Rotina/Suporte e Plano de Qualidade)' : 'Rotina/Suporte'}</option>
     ${(comTodos ? estado.projetos.filter(visivel).sort((a, b) => a.numero.localeCompare(b.numero)) : abertos)
       .map(p => `<option value="${p.id}" ${sel === p.id ? 'selected' : ''}>${esc(nomeProjetoCurto(p))}</option>`).join('')}`;
+  const temas = temasOrdenados(temasAtivos());
+  const rotuloTema = (tm) => `${tm.nome}${notaTema(tm) !== null ? ' · ' + notaTema(tm) : ''}`;
 
   $('#conteudo').innerHTML = `
     <section class="tarefas">
       <div class="barra-titulo">
         <div>
           <h1>Kanban de tarefas</h1>
-          <p class="sub">O dia a dia da Engenharia. ${ed ? 'Arraste a tarefa para mudar o status. No celular, toque na tarefa.' : 'Toque numa tarefa para ver os detalhes.'}
-            Projetos grandes ficam no <a href="#/mural">Mural de projetos</a>.</p>
+          <p class="sub">O dia a dia da Engenharia, com as prioritárias no topo. ${ed ? 'Arraste a tarefa para mudar o status. No celular, toque na tarefa.' : 'Toque numa tarefa para ver os detalhes.'}
+            Projetos grandes ficam no <a href="#/mural">Mural de projetos</a>; as notas dos temas, em <a href="#/temas">Prioridades</a>.</p>
         </div>
       </div>
 
@@ -160,23 +184,28 @@ function renderTarefas() {
           <input id="nt-prazo" type="date" value="${somarDias(hojeISO(), PRAZO_PADRAO)}"></label>
         <label class="campo nt-opcional" data-ajuda="tCategoria"><span class="rotulo">Categoria</span>
           <select id="nt-categoria"><option value="">(escolher depois)</option>${CATEGORIAS.map(c => `<option ${u.categoria === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-        <label class="campo nt-opcional" data-ajuda="tPrioridade"><span class="rotulo">Prioridade</span>
-          <select id="nt-prioridade">${PRIORIDADES.map(([v, txt]) => `<option value="${v}">${esc(txt)}</option>`).join('')}</select></label>
+        <label class="campo nt-opcional" data-ajuda="tTema"><span class="rotulo">Tema (prioridade)</span>
+          <select id="nt-tema"><option value="${AUTO}">Automático pelo texto</option><option value="">Sem tema</option>${temas.map(tm => `<option value="${tm.id}">${esc(rotuloTema(tm))}</option>`).join('')}</select></label>
         <div class="nt-botoes">
           <button type="submit" class="botao" data-ajuda="tCriar">${icone('mais')} Criar tarefa</button>
           <button type="button" class="botao-sec" data-acao="t-ja-fiz" data-ajuda="tJaFiz">${icone('check')} Já fiz</button>
         </div>
       </form>
+      <div id="nt-parecidas"></div>
       <datalist id="lista-pessoas">${pessoas.map(n => `<option value="${esc(n)}">`).join('')}</datalist>` : ''}
 
       <div class="filtros">
         <label class="filtro" data-ajuda="tFiltroQuem"><span>Quem</span>
           <select id="tf-quem"><option value="">Todos</option>${pessoas.map(n => `<option ${filtrosTarefa.quem === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <label class="filtro" data-ajuda="tFiltroTema"><span>Tema</span>
+          <select id="tf-tema"><option value="">Todos</option>${temasOrdenados(estado.temas || []).map(tm => `<option value="${tm.id}" ${filtrosTarefa.tema === tm.id ? 'selected' : ''}>${esc(rotuloTema(tm))}</option>`).join('')}</select></label>
         <label class="filtro" data-ajuda="tFiltroProjeto"><span>Projeto</span>
           <select id="tf-projeto">${opcoesProjeto(filtrosTarefa.projeto, true)}</select></label>
         <label class="filtro filtro-busca" data-ajuda="tBusca"><span>Buscar</span>
           <span class="busca-caixa">${icone('busca')}<input id="tf-busca" type="search" placeholder="Palavra da tarefa" value="${esc(filtrosTarefa.busca)}"></span></label>
-        <label class="campo-check filtro-check" data-ajuda="tSoAlertas"><input id="tf-alertas" type="checkbox" ${filtrosTarefa.soAlertas ? 'checked' : ''}><span>Só com alerta</span></label>
+      </div>
+      <div class="filtros-rapidos" role="group" aria-label="Filtros rápidos">
+        ${FILTROS_RAPIDOS.map(([k, txt, aj]) => `<button type="button" class="chip-filtro ${filtrosTarefa.rapidos[k] ? 'ativo' : ''}" data-acao="t-filtro-rapido" data-filtro="${k}" aria-pressed="${!!filtrosTarefa.rapidos[k]}" data-ajuda="${aj}">${filtrosTarefa.rapidos[k] ? icone('check') : ''}${esc(txt)}</button>`).join('')}
       </div>
       <div id="resumo-tarefas" class="resumo-tarefas" role="status"></div>
       <div class="quadro quadro-tarefas" id="quadro-tarefas"></div>
@@ -184,90 +213,113 @@ function renderTarefas() {
   renderQuadroTarefas();
 }
 
+// Fim da semana = próximo domingo
+function fimDaSemana() { const d = dataDeISO(hojeISO()); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return isoDe(d); }
+function estaAtrasada(t) { return t.status !== 'Feito' && !vazio(t.prazo) && t.prazo < hojeISO(); }
+function estaParada(t) { return alertasTarefa(t).some(a => a.chave === 'tAlertaParada'); }
+
 function passaFiltroTarefa({ t, p }) {
-  const f = filtrosTarefa;
-  if (f.quem && (t.quem || '').trim() !== f.quem) return false;
+  const f = filtrosTarefa, r = f.rapidos;
+  if (f.quem && !nomesDe(t.quem).includes(f.quem)) return false;
   if (f.projeto === ROTINA && p) return false;
   if (f.projeto && f.projeto !== ROTINA && (!p || p.id !== f.projeto)) return false;
-  if (f.soAlertas && !alertasTarefa(t).length) return false;
+  if (f.tema) { const tm = temaDaTarefa(t, p); if (!tm || tm.id !== f.tema) return false; }
+  if (r.atrasadas && !estaAtrasada(t)) return false;
+  if (r.semana && (t.status === 'Feito' || vazio(t.prazo) || t.prazo < hojeISO() || t.prazo > fimDaSemana())) return false;
+  if (r.prioritarias && !['vermelha', 'laranja'].includes(prioridadeDe(t, p).cor)) return false;
+  if (r.pedidos && !ehPedidoEspecial(t, p)) return false;
+  if (r.paradas && !estaParada(t)) return false;
+  if (r.aguardando && t.status !== 'Aguardando terceiros') return false;
+  if (r.semPrazo && (t.status === 'Feito' || !vazio(t.prazo))) return false;
   if (f.busca) {
     const termo = classeDe(f.busca).replace(/-/g, ' ').trim();
-    const alvo = classeDe([t.oQueFazer, t.quem, t.categoria, t.aguardando, t.obs, p ? p.numero + ' ' + p.nome : 'rotina suporte'].join(' ')).replace(/-/g, ' ');
+    const tm = temaDaTarefa(t, p);
+    const alvo = classeDe([t.oQueFazer, t.quem, t.categoria, t.aguardando, t.obs, tm ? tm.nome : '', p ? p.numero + ' ' + p.nome : 'rotina suporte'].join(' ')).replace(/-/g, ' ');
     if (termo && !alvo.includes(termo)) return false;
   }
   return true;
 }
 
+// Ordem nas colunas: 1º cor (vermelho, laranja, azul, amarelo, sem cor) · 2º atrasadas · 3º prazo mais perto · 4º nota maior
 function ordenarTarefas(a, b) {
-  const pa = ORDEM_PRIORIDADE[a.t.prioridade] ?? 3, pb = ORDEM_PRIORIDADE[b.t.prioridade] ?? 3;
-  if (pa !== pb) return pa - pb;
-  const va = alertasTarefa(a.t).length, vb = alertasTarefa(b.t).length;
-  if (va !== vb) return vb - va;
+  const pa = prioridadeDe(a.t, a.p), pb = prioridadeDe(b.t, b.p);
+  if (pa.cor !== pb.cor) return ORDEM_COR[pa.cor] - ORDEM_COR[pb.cor];
+  const va = estaAtrasada(a.t) ? 0 : 1, vb = estaAtrasada(b.t) ? 0 : 1;
+  if (va !== vb) return va - vb;
   const xa = a.t.prazo || '9999', xb = b.t.prazo || '9999';
   if (xa !== xb) return xa < xb ? -1 : 1;
+  if (pa.nota !== pb.nota) return pb.nota - pa.nota;
   return (a.t.criadaEm || '') < (b.t.criadaEm || '') ? -1 : 1;
+}
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+function mesDe(t) { return (t.feitaEm || t.atualizadaEm || t.prazo || hojeISO()).slice(0, 7); }
+function nomeMes(m) { return `${MESES_CURTOS[Number(m.slice(5, 7)) - 1]}/${m.slice(0, 4)}`; }
+
+function colunaTarefaHTML(st, col, nome, classeExtra = '', total = col.length) {
+  return `
+      <div class="coluna coluna-tarefa st-${classeDe(st)} ${classeExtra}" data-status="${st}">
+        <div class="coluna-cab" data-ajuda="tCol-${classeDe(st)}">
+          <span class="coluna-nome">${nome}</span>
+          <span class="coluna-qtd" aria-label="${total} tarefas">${total}</span>
+        </div>
+        <div class="coluna-cartoes">
+          ${col.map(cartaoTarefaHTML).join('') || '<p class="coluna-vazia">Nenhuma tarefa</p>'}
+        </div>
+      </div>`;
 }
 
 function renderQuadroTarefas() {
   if (!$('#quadro-tarefas')) return;
   const todas = todasTarefas();
   const lista = todas.filter(passaFiltroTarefa);
-  const limiteFeito = somarDias(hojeISO(), -DIAS_FEITO_VISIVEL);
   let h = '';
-  for (const st of STATUS_TAREFA) {
-    let col = lista.filter(x => x.t.status === st);
-    if (st === 'Feito') col.sort((a, b) => (b.t.feitaEm || '').localeCompare(a.t.feitaEm || ''));
-    else col.sort(ordenarTarefas);
-    const total = col.length;
-    let rodape = '';
-    if (st === 'Feito' && !feitoCompleto) {
-      const recentes = col.filter(x => (x.t.feitaEm || '').slice(0, 10) >= limiteFeito);
-      if (recentes.length < total) rodape = `<button class="botao-link" data-acao="t-feito-todas">Mostrar todas as feitas (${total})</button>`;
-      col = recentes;
-    } else if (st === 'Feito' && total) {
-      rodape = `<button class="botao-link" data-acao="t-feito-todas">Mostrar só as dos últimos ${DIAS_FEITO_VISIVEL} dias</button>`;
-    }
-    h += `
-      <div class="coluna coluna-tarefa st-${classeDe(st)}" data-status="${st}">
-        <div class="coluna-cab" data-ajuda="tCol-${classeDe(st)}">
-          <span class="coluna-nome">${st}</span>
-          <span class="coluna-qtd" aria-label="${total} tarefas">${total}</span>
-        </div>
-        <div class="coluna-cartoes">
-          ${col.map(cartaoTarefaHTML).join('') || `<p class="coluna-vazia">${st === 'Feito' && total ? '' : 'Nenhuma tarefa'}</p>`}
-          ${rodape}
-        </div>
-      </div>`;
+  for (const st of STATUS_TAREFA.slice(0, 3)) {
+    const col = lista.filter(x => x.t.status === st).sort(ordenarTarefas);
+    h += colunaTarefaHTML(st, col, st);
   }
+  // Feito: uma coluna por mês de conclusão. O mês atual fica à vista; os anteriores, rolando para a direita.
+  const feitas = lista.filter(x => x.t.status === 'Feito');
+  const mesAtual = hojeISO().slice(0, 7);
+  const meses = [...new Set([mesAtual, ...feitas.map(x => mesDe(x.t))])].sort().reverse();
+  meses.forEach((m, i) => {
+    const col = feitas.filter(x => mesDe(x.t) === m).sort((a, b) => (b.t.feitaEm || '').localeCompare(a.t.feitaEm || ''));
+    h += colunaTarefaHTML('Feito', col, `Feito · ${nomeMes(m)}`, i === 0 ? 'mes-atual' : 'mes-anterior');
+  });
   $('#quadro-tarefas').innerHTML = h;
 
   const abertas = todas.filter(x => x.t.status !== 'Feito');
-  const vencidas = abertas.filter(x => alertasTarefa(x.t).some(a => a.chave === 'tAlertaPrazo')).length;
-  const paradas = abertas.filter(x => alertasTarefa(x.t).some(a => a.chave === 'tAlertaParada')).length;
-  const filtrado = Object.values(filtrosTarefa).some(Boolean);
+  const vencidas = abertas.filter(x => estaAtrasada(x.t)).length;
+  const paradas = abertas.filter(x => estaParada(x.t)).length;
+  const filtrado = filtrosTarefa.quem || filtrosTarefa.projeto || filtrosTarefa.tema || filtrosTarefa.busca || Object.values(filtrosTarefa.rapidos).some(Boolean);
+  const anteriores = meses.slice(1);
   $('#resumo-tarefas').innerHTML = `
     <span><strong>${abertas.length}</strong> ${abertas.length === 1 ? 'aberta' : 'abertas'}</span>
     <span class="${vencidas ? 'resumo-alerta' : ''}">${icone('alerta')} <strong>${vencidas}</strong> com prazo vencido</span>
     <span class="${paradas ? 'resumo-atencao' : ''}">${icone('relogio')} <strong>${paradas}</strong> parada${paradas === 1 ? '' : 's'} há mais de ${DIAS_PARADA} dias</span>
-    ${filtrado ? `<span class="resumo-filtro">Mostrando ${lista.length} de ${todas.length} · <button class="botao-link" data-acao="t-limpar-filtros">Limpar filtros</button></span>` : ''}`;
+    ${filtrado ? `<span class="resumo-filtro">Mostrando ${lista.length} de ${todas.length} · <button class="botao-link" data-acao="t-limpar-filtros">Limpar filtros</button></span>` : ''}
+    ${anteriores.length ? `<button class="botao-link botao-meses" data-acao="t-meses-anteriores" data-ajuda="tMesesAnteriores">Concluídas em ${anteriores.slice(0, 3).map(nomeMes).join(', ')}${anteriores.length > 3 ? '...' : ''} ${icone('seta')}</button>` : ''}`;
 }
 
 function cartaoTarefaHTML({ t, p }) {
   const al = alertasTarefa(t);
-  const pri = PRIORIDADES.find(([v]) => v === t.prioridade);
+  const pr = prioridadeDe(t, p);
+  const tm = pr.tema;
+  const nota = tm ? notaTema(tm) : null;
   return `
-    <article class="cartao-tarefa ${t.prioridade ? 'pri-' + t.prioridade : ''} ${t.status === 'Feito' ? 'feita' : ''}" data-tid="${t.id}"
-             draggable="${podeEditar()}" tabindex="0" aria-label="Tarefa: ${esc(t.oQueFazer || 'sem título')}. ${esc(t.status)}. Abrir detalhes">
+    <article class="cartao-tarefa ${pr.cor ? 'pri-' + pr.cor : ''} ${t.status === 'Feito' ? 'feita' : ''}" data-tid="${t.id}"
+             draggable="${podeEditar()}" tabindex="0" aria-label="Tarefa: ${esc(t.oQueFazer || 'sem título')}. ${esc(t.status)}. ${esc(NOME_COR[pr.cor])}. Abrir detalhes">
       <div class="cartao-topo">
-        <span class="selo ${p ? 'selo-projeto' : 'selo-rotina'}" title="${esc(nomeProjetoCurto(p))}">${p ? esc(p.numero) : 'Rotina/Suporte'}</span>
-        ${t.prioridade ? `<span class="selo selo-pri pri-${t.prioridade}">${esc(pri[1].split(' · ')[0])}</span>` : ''}
+        ${pr.cor ? `<span class="selo selo-pri pri-${pr.cor}" title="${esc(textoPrioridade(pr))}">${esc(NOME_COR[pr.cor])}${pr.origem === 'manual' ? ' ✋' : ''}</span>` : ''}
+        ${tm ? `<span class="selo selo-tema" title="Tema de qualidade${nota !== null ? ' · nota ' + nota : ''}">${esc(tm.nome)}${nota !== null ? ' · ' + nota : ''}</span>` : ''}
+        ${p ? `<span class="selo selo-projeto" title="${esc(nomeProjetoCurto(p))}">${esc(p.numero)}</span>` : (tm ? '' : '<span class="selo selo-rotina">Rotina/Suporte</span>')}
       </div>
       <h3 class="cartao-nome">${esc(t.oQueFazer || 'Tarefa sem título')}</h3>
       <div class="cartao-info">
         <span>${icone('usuario')} ${esc(t.quem || 'Sem responsável')}</span>
         <span>${icone('calendario')} ${t.status === 'Feito' && t.feitaEm ? 'Feita em ' + fmtData(t.feitaEm.slice(0, 10)) : t.prazo ? fmtData(t.prazo) : 'Sem prazo'}</span>
       </div>
-      ${t.categoria ? `<span class="etiqueta etiqueta-cat">${esc(t.categoria)}</span>` : ''}
+      ${t.categoria && t.categoria !== 'Qualidade e reclamação' ? `<span class="etiqueta etiqueta-cat">${esc(t.categoria)}</span>` : ''}
       ${t.status === 'Aguardando terceiros' && t.aguardando ? `<div class="cartao-aguardando">${icone('relogio')} ${esc(t.aguardando)}</div>` : ''}
       ${al.length ? `<ul class="alertas">${al.map(a => `<li class="alerta alerta-${a.chave}">${icone('alerta')} ${esc(a.texto)}</li>`).join('')}</ul>` : ''}
     </article>`;
@@ -290,11 +342,19 @@ function criarTarefa(jaFeita) {
   t.quem = $('#nt-quem').value.trim();
   t.prazo = $('#nt-prazo').value;
   t.categoria = $('#nt-categoria').value;
-  t.prioridade = $('#nt-prioridade').value;
   const destino = $('#nt-projeto').value;
+  const p0 = destino === ROTINA ? null : proj(destino);
+  // Tema: escolhido, ou descoberto pelas palavras do texto (se o projeto já não tiver tema)
+  // Texto que começa com "Pedido especial" já ganha a categoria (cor azul) e não é ligado a tema pelo texto
+  if (vazio(t.categoria) && /^\s*pedido especial/i.test(titulo)) t.categoria = 'Pedido especial';
+  let temaAuto = null;
+  const escolha = $('#nt-tema').value;
+  if (escolha === AUTO) {
+    if (!(p0 && temaPorId(p0.tema)) && t.categoria !== 'Pedido especial') { temaAuto = sugerirTema(titulo); t.tema = temaAuto ? temaAuto.id : ''; }
+  } else t.tema = escolha;
   if (jaFeita) { t.status = 'Feito'; t.feitaEm = t.criadaEm; if (vazio(t.prazo) || t.prazo > hojeISO()) t.prazo = hojeISO(); }
   registrarTarefa(t, jaFeita ? 'Registrou a tarefa já feita' : 'Criou a tarefa');
-  const p = destino === ROTINA ? null : proj(destino);
+  const p = p0;
   if (p) {
     p.b5_plano.push(t);
     registrar(p, `Criou a tarefa "${titulo.slice(0, 50)}" no Kanban`);
@@ -305,14 +365,29 @@ function criarTarefa(jaFeita) {
   salvar();
   // Limpa só o título: o resto fica para a próxima tarefa (criar várias seguidas)
   tit.value = '';
-  $('#nt-prioridade').value = '';
+  $('#nt-tema').value = AUTO;
+  if ($('#nt-parecidas')) $('#nt-parecidas').innerHTML = '';
   renderQuadroTarefas();
   atualizarListaPessoas();
   tit.focus();
   const c = document.querySelector(`[data-tid="${t.id}"]`);
   if (c) { c.classList.add('pulsar'); setTimeout(() => c.classList.remove('pulsar'), 2200); }
-  aviso(jaFeita ? `Registrada como feita: ${titulo}` : `Tarefa criada: ${titulo}`);
+  const pr = prioridadeDe(t, p);
+  aviso((jaFeita ? `Registrada como feita: ${titulo}` : `Tarefa criada: ${titulo}`) +
+    (temaAuto ? `. Ligada ao tema ${temaAuto.nome} (${NOME_COR[pr.cor].toLowerCase()}); para mudar, toque na tarefa.` : pr.cor ? ` (${NOME_COR[pr.cor].toLowerCase()})` : ''));
 }
+// Enquanto digita uma tarefa nova, mostra as parecidas já concluídas (pedidos especiais se repetem muito)
+let timerParecidas = null;
+function mostrarParecidasNova() {
+  clearTimeout(timerParecidas);
+  timerParecidas = setTimeout(() => {
+    const caixa = $('#nt-parecidas'), tit = $('#nt-titulo');
+    if (!caixa || !tit) return;
+    const texto = tit.value.trim();
+    caixa.innerHTML = texto.length < 8 ? '' : parecidasHTML(parecidasConcluidas(texto, { max: 3, categoria: $('#nt-categoria').value }), 'Já fizemos algo parecido?');
+  }, 400);
+}
+
 function atualizarListaPessoas() {
   const dl = $('#lista-pessoas');
   if (dl) dl.innerHTML = pessoasConhecidas().map(n => `<option value="${esc(n)}">`).join('');
@@ -353,7 +428,10 @@ function abrirTarefa(id, focoId) {
   const projSel = p ? p.id : ROTINA;
   const opcoesP = projetosAbertos();
   if (p && !opcoesP.includes(p)) opcoesP.unshift(p);
+  const pr = prioridadeDe(t, p);
+  const parecidas = parecidasConcluidas(t.oQueFazer, { excluir: t.id, categoria: t.categoria });
   const corpo = `
+    <div class="painel-com-lado">
     <div class="painel-tarefa">
       <span class="rotulo rotulo-status" data-ajuda="tStatus">Status ${icone('info')}</span>
       <div class="status-botoes" role="group" aria-label="Status da tarefa">
@@ -368,9 +446,13 @@ function abrirTarefa(id, focoId) {
           <input id="tp-prazo" data-t="prazo" type="date" value="${esc(t.prazo)}" ${dis}></label>
         <label class="campo" data-ajuda="tCategoria"><span class="rotulo">Categoria</span>
           <select id="tp-categoria" data-t="categoria" ${dis}><option value="">(sem categoria)</option>${CATEGORIAS.map(c => `<option ${t.categoria === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-        <label class="campo" data-ajuda="tPrioridade"><span class="rotulo">Prioridade</span>
+        <label class="campo" data-ajuda="tTema"><span class="rotulo">Tema de qualidade</span>
+          <select id="tp-tema" data-t="tema" ${dis}><option value="">${p && temaPorId(p.tema) ? 'Do projeto: ' + esc(temaPorId(p.tema).nome) : 'Sem tema'}</option>
+            ${temasOrdenados((estado.temas || []).filter(x => x.ativo !== false || x.id === t.tema)).map(x => `<option value="${x.id}" ${t.tema === x.id ? 'selected' : ''}>${esc(x.nome)}${notaTema(x) !== null ? ' · ' + notaTema(x) : ''}</option>`).join('')}</select></label>
+        <label class="campo" data-ajuda="tPrioridade"><span class="rotulo">Cor (prioridade)</span>
           <select id="tp-prioridade" data-t="prioridade" ${dis}>${PRIORIDADES.map(([v, txt]) => `<option value="${v}" ${t.prioridade === v ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></label>
       </div>
+      <p class="painel-prioridade" id="tp-prioridade-txt">${seloCor(pr.cor)} ${esc(textoPrioridade(pr))}</p>
       <label class="campo" data-ajuda="tProjeto"><span class="rotulo">Projeto</span>
         <select id="tp-projeto" ${dis}>
           <option value="${ROTINA}" ${projSel === ROTINA ? 'selected' : ''}>Rotina/Suporte</option>
@@ -385,9 +467,12 @@ function abrirTarefa(id, focoId) {
       <details class="painel-historico" data-ajuda="tHistorico"><summary>Histórico da tarefa${t.criadaEm ? ` · criada em ${esc(fmtDataHora(t.criadaEm))}` : ''}</summary>
         ${t.historico.length ? `<ul>${t.historico.map(hh => `<li><span>${esc(fmtDataHora(hh.quando))}</span> ${esc(hh.quem)} · ${esc(hh.oQue)}</li>`).join('')}</ul>` : '<p>Sem registros.</p>'}
       </details>
+    </div>
+    ${parecidasHTML(parecidas, ehPedidoEspecial(t, p) ? 'Pedidos parecidos já concluídos' : 'Parecidas já concluídas')}
     </div>`;
   const botoes = ed ? `<button class="botao-sec botao-excluir" data-acao="t-excluir">${icone('lixeira')} Excluir</button><span class="rodape-salvo">${icone('check')} Salva sozinho</span>` : '';
   abrirModal('Tarefa', corpo, botoes, focoId ? '#' + focoId : '.status-botao.ativo');
+  $('#modal').classList.toggle('modal-largo', parecidas.length > 0);
 }
 
 function fecharTarefa() {
@@ -423,6 +508,7 @@ document.addEventListener('submit', ev => {
 document.addEventListener('input', ev => {
   const el = ev.target;
   if (el.id === 'tf-busca') { filtrosTarefa.busca = el.value; renderQuadroTarefas(); return; }
+  if (el.id === 'nt-titulo') { mostrarParecidasNova(); return; }
   if (!el.dataset.t || !tarefaAberta || !podeEditar()) return;
   const a = acharTarefa(tarefaAberta);
   if (!a) return;
@@ -433,16 +519,20 @@ document.addEventListener('input', ev => {
 
 document.addEventListener('change', ev => {
   const el = ev.target;
-  if (el.id === 'tf-quem') { filtrosTarefa.quem = el.value; renderQuadroTarefas(); return; }
+  if (el.id === 'tf-quem') { filtrosTarefa.quem = el.value; gravarFiltroQuem(el.value); renderQuadroTarefas(); return; }
+  if (el.id === 'tf-tema') { filtrosTarefa.tema = el.value; renderQuadroTarefas(); return; }
   if (el.id === 'tf-projeto') { filtrosTarefa.projeto = el.value; renderQuadroTarefas(); return; }
-  if (el.id === 'tf-alertas') { filtrosTarefa.soAlertas = el.checked; renderQuadroTarefas(); return; }
   if (!tarefaAberta || !podeEditar()) return;
   if (el.id === 'tp-projeto') { trocarProjeto(tarefaAberta, el.value); return; }
   if (el.dataset.t) {
     const a = acharTarefa(tarefaAberta);
     if (!a) return;
-    const nomes = { oQueFazer: 'o texto', quem: 'quem', prazo: 'o prazo', categoria: 'a categoria', prioridade: 'a prioridade', aguardando: 'de quem depende', obs: 'as observações' };
-    registrarTarefa(a.t, `Alterou ${nomes[el.dataset.t] || el.dataset.t}${['quem', 'prazo', 'categoria', 'prioridade'].includes(el.dataset.t) && el.value ? ': ' + (el.dataset.t === 'prazo' ? fmtData(el.value) : el.value) : ''}`);
+    const nomes = { oQueFazer: 'o texto', quem: 'quem', prazo: 'o prazo', categoria: 'a categoria', prioridade: 'a cor', tema: 'o tema', aguardando: 'de quem depende', obs: 'as observações' };
+    if (['tema', 'prioridade', 'categoria'].includes(el.dataset.t) && $('#tp-prioridade-txt')) {
+      const pr = prioridadeDe(a.t, a.p);
+      $('#tp-prioridade-txt').innerHTML = `${seloCor(pr.cor)} ${esc(textoPrioridade(pr))}`;
+    }
+    registrarTarefa(a.t, `Alterou ${nomes[el.dataset.t] || el.dataset.t}${['quem', 'prazo', 'categoria', 'prioridade', 'tema'].includes(el.dataset.t) && el.value ? ': ' + (el.dataset.t === 'prazo' ? fmtData(el.value) : el.dataset.t === 'tema' ? (temaPorId(el.value) || {}).nome : el.value) : ''}`);
     salvar();
   }
 });
@@ -457,9 +547,23 @@ document.addEventListener('click', ev => {
   }
   switch (b.dataset.acao) {
     case 't-ja-fiz': criarTarefa(true); break;
-    case 't-feito-todas': feitoCompleto = !feitoCompleto; renderQuadroTarefas(); break;
+    case 't-filtro-rapido': {
+      const k = b.dataset.filtro;
+      filtrosTarefa.rapidos[k] = !filtrosTarefa.rapidos[k];
+      const ativo = filtrosTarefa.rapidos[k];
+      b.classList.toggle('ativo', ativo);
+      b.setAttribute('aria-pressed', ativo);
+      b.innerHTML = (ativo ? icone('check') : '') + esc(FILTROS_RAPIDOS.find(x => x[0] === k)[1]);
+      renderQuadroTarefas();
+      break;
+    }
+    case 't-meses-anteriores': {
+      const q = $('#quadro-tarefas'), alvo = q && q.querySelector('.mes-anterior');
+      if (alvo) q.scrollTo({ left: alvo.offsetLeft - q.offsetLeft - 12, behavior: 'smooth' });
+      break;
+    }
     case 't-limpar-filtros':
-      Object.assign(filtrosTarefa, { quem: '', projeto: '', busca: '', soAlertas: false });
+      limparFiltrosTarefa();
       renderTarefas();
       break;
     case 't-status': {
