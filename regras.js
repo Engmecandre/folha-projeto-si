@@ -188,6 +188,7 @@ function requisitosEtapa(p, e = p.etapaAtual) {
   if (e === 2) {
     if (!p.b5_plano.length) add(false, 'Bloco 5: registre a primeira ação do plano (o que fazer, quem e prazo).', 'add-b5');
     p.b5_plano.forEach((a, i) => {
+      if (!vazio(a.canceladaEm)) return;   // ação cancelada não precisa de prazo nem responsável
       add(!vazio(a.oQueFazer), `Bloco 5: descreva a ação ${i + 1}, começando com verbo.`, `b5-${i}-oQueFazer`);
       add(!vazio(a.quem), `Bloco 5: informe quem faz a ação ${i + 1}.`, `b5-${i}-quem`);
       add(!vazio(a.prazo), `Bloco 5: informe o prazo da ação ${i + 1}.`, `b5-${i}-prazo`);
@@ -285,6 +286,8 @@ function alertas(p) {
   const semTeste = p.b4_riscos.some((r, i) => (calcR(r) || 0) >= 6 && !riscoTestadoOk(p, i));
   if (semTeste) a.push({ chave: 'alertaRisco', texto: 'Risco alto sem teste' });
   if (prazoVencido(p)) a.push({ chave: 'alertaPrazo', texto: 'Prazo vencido' });
+  // GTD: projeto aberto sem nenhuma tarefa liberada está parado (gtd.js)
+  if (typeof projetoSemProximaAcao === 'function' && projetoSemProximaAcao(p)) a.push({ chave: 'alertaSemAcao', texto: 'Sem próxima ação' });
   return a;
 }
 

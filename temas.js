@@ -87,7 +87,7 @@ function sugerirTema(texto) {
 function parecidasConcluidas(texto, opcoes = {}) {
   const r = raizes(texto);
   if (r.length < 1) return [];
-  const feitas = todasTarefas().filter(x => x.t.status === 'Feito' && x.t.id !== opcoes.excluir);
+  const feitas = tarefasAtivas().filter(x => x.t.status === 'Feito' && x.t.id !== opcoes.excluir);
   if (!feitas.length) return [];
   // Palavras raras pesam mais que palavras comuns
   const freq = new Map();
@@ -130,7 +130,7 @@ function parecidasHTML(lista, titulo) {
 // ---------------------------------------------------------------------
 function contagemPorTema() {
   const c = {};
-  todasTarefas().forEach(({ t, p }) => {
+  tarefasAtivas().forEach(({ t, p }) => {
     const tm = temaDaTarefa(t, p);
     if (!tm) return;
     const x = c[tm.id] || (c[tm.id] = { abertas: 0, feitas: 0 });

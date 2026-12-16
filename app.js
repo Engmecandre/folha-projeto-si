@@ -62,6 +62,9 @@ function completarTemas(e) {
   e.temas = e.temas.filter(x => x && typeof x === 'object' && x.id);
   if (!Array.isArray(e.ciclos)) e.ciclos = [];
   if (!e.cicloAtual || !e.cicloAtual.data) e.cicloAtual = Object.assign({}, CICLO_1);
+  // Caixa de entrada e "Algum dia / talvez" (gtd.js)
+  if (!Array.isArray(e.entrada)) e.entrada = [];
+  if (!Array.isArray(e.algumDia)) e.algumDia = [];
   return e;
 }
 
@@ -671,9 +674,12 @@ function bloco4HTML(p) {
 
 // ---------- Bloco 5 ----------
 function bloco5HTML(p) {
+  const pp = progressoPlano(p);
   const linhas = p.b5_plano.map((a, i) => `
-    <tr>
-      <td>${campo({ solto: true, id: `b5-${i}-oQueFazer`, c: `b5_plano.${i}.oQueFazer`, rotulo: `Bloco 5 · Ação ${i + 1}`, ajuda: 'b5_oque', valor: a.oQueFazer, ph: 'Comece com verbo' , tipo: 'auto' })}</td>
+    <tr class="${estaCancelada(a) ? 'linha-cancelada' : estaBloqueada(a) ? 'linha-depois' : ''}">
+      <td>${campo({ solto: true, id: `b5-${i}-oQueFazer`, c: `b5_plano.${i}.oQueFazer`, rotulo: `Bloco 5 · Ação ${i + 1}`, ajuda: 'b5_oque', valor: a.oQueFazer, ph: 'Comece com verbo' , tipo: 'auto' })}
+        ${estaCancelada(a) ? `<span class="b5-nota">Cancelada: ${esc(a.cancelada || 'sem motivo')}</span>` : estaBloqueada(a) ? `<span class="b5-nota">${icone('relogio')} Depois de: ${esc(predecessora(a).t.oQueFazer.slice(0, 60))}</span>` : ''}
+        ${!vazio(a.id) ? `<button class="botao-link b5-abrir" data-acao="b5-abrir-tarefa" data-tid="${a.id}" data-ajuda="b5_replanejar">Depende de, replanejar...</button>` : ''}</td>
       <td>${campo({ solto: true, id: `b5-${i}-quem`, c: `b5_plano.${i}.quem`, rotulo: `Bloco 5 · Quem faz a ação ${i + 1}`, ajuda: 'b5_quem', valor: a.quem })}</td>
       <td>${campo({ solto: true, id: `b5-${i}-prazo`, c: `b5_plano.${i}.prazo`, rotulo: `Bloco 5 · Prazo da ação ${i + 1}`, ajuda: 'b5_prazo', valor: a.prazo, tipo: 'date' })}</td>
       <td>${campo({ solto: true, id: `b5-${i}-status`, c: `b5_plano.${i}.status`, rotulo: `Bloco 5 · Status da ação ${i + 1}`, ajuda: 'b5_status', valor: a.status, tipo: 'select', opcoes: STATUS_TAREFA, classeValor: 'v-' + classeDe(a.status) })}</td>
@@ -685,6 +691,8 @@ function bloco5HTML(p) {
       <tbody>${linhas || '<tr><td colspan="5" class="vazio-tabela">Nenhuma ação ainda.</td></tr>'}</tbody>
     </table></div>
     <div class="b5-rodape">
+      ${pp.total ? `<span class="b5-progresso" data-ajuda="b5_progresso"><strong>${pp.feitas} de ${pp.total}</strong> ações feitas (${pp.pct}%)</span>` : ''}
+      ${projetoSemProximaAcao(p) ? `<span class="b5-sem-acao">${icone('alerta')} Sem próxima ação: crie a próxima tarefa</span>` : ''}
       ${botaoAdicionar('add-b5', 'b5_plano', 'Ação')}
       <a class="botao-link" href="#/tarefas/${p.id}" data-ajuda="b5_kanban">${icone('seta')} Ver estas ações no Kanban de tarefas</a>
     </div>`;
@@ -1092,6 +1100,7 @@ function tocarAcaoB5(p, caminho, valor) {
   if (m[2] === 'status' && valor !== undefined) {
     t.feitaEm = valor === 'Feito' ? new Date().toISOString() : '';
     registrarTarefa(t, `Mudou para "${valor}" na folha do projeto`);
+    avisarLiberadas(t);
   }
 }
 
@@ -1324,7 +1333,8 @@ function salvarCopia() {
   const hoje = new Date();
   const dia = [hoje.getFullYear(), String(hoje.getMonth() + 1).padStart(2, '0'), String(hoje.getDate()).padStart(2, '0')].join('-');
   const copia = { app: 'folha-projeto-si', versao: 3, salvoEm: hoje.toISOString(), projetos: estado.projetos, tarefas: estado.tarefas,
-    temas: estado.temas, ciclos: estado.ciclos, cicloAtual: estado.cicloAtual, planoImportado: !!estado.planoImportado };
+    temas: estado.temas, ciclos: estado.ciclos, cicloAtual: estado.cicloAtual, planoImportado: !!estado.planoImportado,
+    entrada: estado.entrada, algumDia: estado.algumDia };
   const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
@@ -1352,7 +1362,8 @@ $('#arquivo-copia').addEventListener('change', ev => {
     const tarefas = Array.isArray(dados.tarefas) ? dados.tarefas.filter(t => t && typeof t === 'object').map(completarTarefa) : [];
     // Cópias antigas (até a versão 2) não têm temas: ficam com os temas do 1º ciclo, sem importar o plano de novo
     copiaLida = completarTemas({ projetos: projetos.map(completarProjeto), tarefas,
-      temas: dados.temas, ciclos: dados.ciclos, cicloAtual: dados.cicloAtual, planoImportado: true });
+      temas: dados.temas, ciclos: dados.ciclos, cicloAtual: dados.cicloAtual, planoImportado: true,
+      entrada: dados.entrada, algumDia: dados.algumDia });
     const quando = dados.salvoEm ? ` salva em ${esc(fmtDataHora(dados.salvoEm))}` : '';
     abrirModal('Abrir cópia',
       `<p>A cópia${quando} tem <strong>${qtdProjetos(projetos.length)}</strong> e <strong>${qtdTarefas(contarTarefas(copiaLida))}</strong>.</p>
