@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Imprimir · Folha de Projeto de Produto · SI</title>
+  <link rel="icon" type="image/png" href="logo-si.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!--
+    Página de impressão A3 independente do estilos.css.
+    Uso: imprimir.html?id=<nº do projeto ou id interno>  ·  imprimir.html?id=branco (folha em branco)
+    Opcional: &auto=0 monta a folha sem abrir a janela de impressão.
+  -->
+  <style>
+    :root {
+      --azul: #1F3864; --laranja: #C55A11; --laranja-escuro: #9E4609; --azul-claro: #DEEAF6; --cinza: #F2F2F2;
+      --verde: #C6EFCE; --verde-txt: #0B5B1E; --amarelo: #FFEB9C; --amarelo-txt: #6B4E00; --cinza-st: #D9D9D9; --vermelho: #A50021;
+    }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html, body { margin: 0; padding: 0; }
+    body { font-family: 'Inter', Arial, sans-serif; color: #000; }
+    h1, h3 { margin: 0; }
+
+    @page { size: A3 landscape; margin: 8mm; }
+
+    /* Tela: folha centrada sobre fundo cinza, com barra de ações */
+    @media screen {
+      body { background: #d5dae2; padding: 16px; }
+      .barra { display: flex; gap: 10px; align-items: center; margin: 0 auto 12px; width: 404mm; font-size: 15px; }
+      .barra button { font: inherit; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: 0; background: var(--azul); color: #fff; cursor: pointer; }
+      .barra button.sec { background: #fff; color: var(--azul); border: 1px solid var(--azul); }
+      .imp { margin: 0 auto; box-shadow: 0 2px 12px rgba(0,0,0,.25); }
+    }
+    @media print {
+      .barra { display: none !important; }
+      html, body { background: #fff; }
+    }
+
+    .aviso { max-width: 720px; margin: 40px auto; padding: 20px 24px; background: #fff; border: 2px solid var(--vermelho); border-radius: 8px; font-size: 14pt; }
+    .aviso h1 { font-size: 18pt; color: var(--vermelho); margin-bottom: 8px; }
+
+    /* ===== Folha A3 paisagem, 1 página · área útil 404 x 281 mm · letra mínima 10 pt ===== */
+    .imp {
+      width: 404mm; height: 280.5mm; overflow: hidden; display: flex; flex-direction: column; gap: 2mm;
+      font-family: 'Inter', Arial, sans-serif; font-size: 10pt; line-height: 1.12; color: #000; background: #fff;
+    }
+    .imp small { font-size: 10pt; font-weight: 600; color: #3b4a66; }
+
+    /* Cabeçalho */
+    .imp-cab { flex: 0 0 15mm; display: flex; align-items: center; gap: 5mm; background: var(--azul); color: #fff; padding: 0 4mm; border-radius: 2mm; }
+    .imp-logo { background: #fff; border-radius: 2mm; height: 11mm; padding: 1mm 3mm; display: flex; align-items: center; }
+    .imp-logo img { height: 9mm; width: auto; display: block; }
+    .imp-cab h1 { color: #fff; font-size: 22pt; font-weight: 800; letter-spacing: .03em; flex: 1; }
+    .imp-form { font-size: 11pt; font-weight: 600; }
+    .imp-num { background: #fff; color: var(--azul); height: 11mm; min-width: 72mm; border-radius: 2mm; padding: 0 3mm; display: flex; align-items: center; gap: 3mm; font-size: 16pt; font-weight: 800; }
+    .imp-num small { font-size: 12pt; color: var(--azul); }
+
+    /* Dados do projeto */
+    .imp-dados { flex: 0 0 21mm; display: flex; flex-direction: column; }
+    .imp-dados table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .imp-dados td { height: 10.5mm; border: 0.3mm solid #6b7a93; padding: 0.6mm 1.6mm; vertical-align: top; overflow: hidden; }
+    .imp-dados td small { display: block; }
+    .imp-dados .v { font-size: 11pt; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .imp-dados .imp-equipe-rot { vertical-align: middle; background: var(--azul-claro); color: var(--azul); font-size: 11pt; }
+    .imp-dados table + table td { border-top: 0; }
+
+    /* Barra de etapas e gates */
+    .imp-etapas { flex: 0 0 31mm; display: grid; gap: 1.2mm;
+      grid-template-columns: minmax(0,1fr) minmax(0,1fr) 35mm minmax(0,1fr) 35mm minmax(0,1fr) 35mm minmax(0,1fr) 35mm minmax(0,1fr); }
+    .imp-etapa, .imp-gate { border: 0.35mm solid #6b7a93; border-radius: 1.5mm; padding: 1mm 1.5mm; background: #fff; display: flex; flex-direction: column; gap: 0.5mm; overflow: hidden; min-width: 0; }
+    .imp-gate { border: 0.6mm solid var(--laranja); }
+    .imp-etapa.atual { border: 0.8mm solid var(--laranja); }
+    .imp-cel-cab { font-size: 10.5pt; font-weight: 800; color: var(--azul); display: flex; align-items: flex-start; gap: 1.5mm; line-height: 1.1; min-height: 5mm; }
+    .imp-st { font-weight: 700; min-height: 4.4mm; border-bottom: 0.25mm solid #8a96a8; }
+    .imp-en { background: var(--azul); color: #fff; width: 5mm; height: 5mm; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10pt; flex: none; }
+    .imp-etapa.atual .imp-en { background: var(--laranja); }
+    .imp-gs { background: var(--laranja); color: #fff; border-radius: 1mm; padding: 0 1.2mm; font-size: 10pt; }
+    .imp-gate .imp-cel-cab { color: var(--laranja-escuro); }
+    .imp-linha { display: flex; align-items: baseline; gap: 1.5mm; border-bottom: 0.25mm solid #8a96a8; min-height: 4.6mm; min-width: 0; }
+    .imp-linha small { flex: none; }
+    .imp-gate .imp-linha:not(.empilhada) span { font-weight: 600; }
+    .imp-linha span { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .imp-linha.empilhada { flex-direction: column; align-items: stretch; gap: 0; min-height: 9mm; }
+    .imp-linha.empilhada span { min-height: 8.2mm; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+    /* Colunas e blocos */
+    .imp-colunas { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 4mm; }
+    .imp-col { display: flex; flex-direction: column; gap: 2mm; min-height: 0; min-width: 0; }
+    .imp-bloco { border: 0.4mm solid #6b7a93; border-radius: 1.5mm; display: flex; flex-direction: column; overflow: hidden; flex: none; }
+    .imp-b1 { height: 24mm; } .imp-b2 { height: 44mm; } .imp-b3 { height: 42mm; } .imp-b4 { flex: 1; }
+    .imp-b5 { height: 57mm; } .imp-b6 { height: 56mm; } .imp-b7 { height: 39mm; } .imp-b8 { flex: 1; }
+    .imp-bloco h3 { flex: 0 0 7.5mm; display: flex; align-items: center; gap: 2mm; padding: 0 2mm; background: var(--azul-claro); color: var(--azul); font-size: 13pt; font-weight: 800; border-bottom: 0.3mm solid #6b7a93; }
+    .imp-bloco h3 small { margin-left: auto; font-weight: 600; }
+    .imp-bn { background: var(--azul); color: #fff; width: 5.5mm; height: 5.5mm; border-radius: 1mm; display: inline-grid; place-items: center; font-size: 11pt; }
+    .imp-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+    /* Tabelas: número fixo de linhas, que se esticam para ocupar o bloco */
+    .imp-tabwrap { flex: 1; min-height: 0; }
+    .imp-tab { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
+    .imp-tab th { height: 6.5mm; background: var(--cinza); color: var(--azul); font-size: 10pt; font-weight: 700; text-align: left; padding: 0.4mm 1mm; border: 0.25mm solid #9aa6b8; border-top: 0; overflow: hidden; white-space: nowrap; }
+    .imp-tab td { border: 0.25mm solid #9aa6b8; padding: 0.2mm 1mm; vertical-align: middle; overflow: hidden; }
+    .imp-tab tr > :first-child { border-left: 0; }
+    .imp-tab tr > :last-child { border-right: 0; }
+    .imp-tab tbody tr:last-child td { border-bottom: 0; }
+    .imp-tab .c { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; word-break: break-word; }
+    .t3 .c, .t4 .c, .t6 .c { -webkit-line-clamp: 2; }
+    .t2 tbody tr { height: 5.8mm; } .t3 tbody tr { height: 8.8mm; } .t4 tbody tr { height: 8.3mm; }
+    .t5 tbody tr { height: 6mm; } .t6 tbody tr { height: 8.6mm; } .t7 tbody tr { height: 6.1mm; }
+    .t4 th { white-space: normal; height: 9mm; line-height: 1.05; }
+    .t4 td:nth-child(1), .t4 td:nth-child(5), .t4 td:nth-child(6) { text-align: center; }
+    .imp-r { display: inline-block; padding: 0.2mm 1mm; border-radius: 1mm; font-weight: 700; white-space: nowrap; }
+    .r-vazio { background: var(--cinza); color: #555; }
+    .r-baixo { background: var(--verde); color: var(--verde-txt); }
+    .r-medio { background: var(--amarelo); color: var(--amarelo-txt); }
+    .r-alto { background: var(--laranja); color: #fff; }
+    .r-muito-alto { background: var(--vermelho); color: #fff; }
+
+    /* Textos livres; "pautado" = linhas para escrever à mão */
+    .imp-texto { flex: 1; min-height: 0; padding: 1mm 2mm; white-space: pre-wrap; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+    .imp-texto.com-pe { -webkit-line-clamp: 2; }
+    .imp-texto.pautado { display: block; background: repeating-linear-gradient(to bottom, transparent 0, transparent 5.2mm, #c3ccd9 5.2mm, #c3ccd9 5.45mm); background-position: 0 1mm; }
+    .imp-pe { flex: none; border-top: 0.3mm solid #6A3D9A; background: #f1eaf8; padding: 0.6mm 2mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Caixas de marcar */
+    .imp-checks { flex: 0 0 6.5mm; display: flex; align-items: center; gap: 8mm; padding: 0 2mm; border-bottom: 0.25mm solid #9aa6b8; }
+    .imp-checks > span { display: inline-flex; align-items: center; gap: 1.5mm; font-weight: 600; }
+    .imp-caixa { width: 4.2mm; height: 4.2mm; border: 0.35mm solid #000; display: inline-grid; place-items: center; font-weight: 800; font-size: 10pt; line-height: 1; }
+    .imp-enc { margin-left: auto; min-width: 62mm; }
+    .imp-enc > span { flex: 1; border-bottom: 0.25mm solid #8a96a8; min-height: 4.6mm; font-weight: 700; }
+
+    /* Bloco 8 */
+    .imp-b8-linha { flex: 0 0 10.5mm; display: grid; grid-template-columns: 2fr 1fr 1fr; border-bottom: 0.25mm solid #9aa6b8; }
+    .imp-campo { display: flex; flex-direction: column; padding: 0.6mm 2mm; min-width: 0; overflow: hidden; }
+    .imp-campo + .imp-campo { border-left: 0.25mm solid #9aa6b8; }
+    .imp-campo > span { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .imp-licoes { flex: 1; min-height: 0; border-bottom: 0.25mm solid #9aa6b8; }
+    .imp-licoes .imp-texto { padding: 0.5mm 0; -webkit-line-clamp: 3; }
+    .imp-b8 .imp-checks { border-bottom: 0; flex-basis: 8mm; }
+
+    /* Rodapé */
+    .imp-rodape { flex: 0 0 5mm; display: flex; justify-content: space-between; align-items: center; gap: 4mm; font-size: 10pt; color: #3b4a66; border-top: 0.3mm solid #6b7a93; white-space: nowrap; }
+
+    /* Cores de status */
+    .imp .st-concluida, .imp .st-aprovado, .imp .st-ok, .imp .st-sim, .imp .st-feito { background: var(--verde); }
+    .imp .st-em-andamento, .imp .st-pendente, .imp .st-em-teste, .imp .st-a-fazer { background: var(--amarelo); }
+    .imp .st-nao-se-aplica { background: var(--cinza-st); }
+    .imp .st-nao { background: #f9d3d9; }
+    .imp .st-nao-iniciada { background: #fff; }
+  </style>
+</head>
+<body>
+  <div class="barra">
+    <button type="button" id="bt-imprimir">Imprimir A3</button>
+    <button type="button" class="sec" id="bt-fechar">Fechar</button>
+    <span>Na janela de impressão: papel A3, orientação paisagem, escala 100%, gráficos de fundo ativados.</span>
+  </div>
+  <div id="folha"></div>
+
+  <!-- Só constantes e regras do método (não mexem na página) -->
+  <script src="ajuda.js"></script>
+  <script src="regras.js"></script>
+  <script src="dados-exemplo.js"></script>
+  <script>
+  'use strict';
+  // Mesmas chaves de armazenamento do app (app.js)
+  const CHAVE_DADOS = 'folhaSI.v1';
+  const CHAVE_PERFIL = 'folhaSI.perfil';
+  const LINHAS_IMP = { b2: 5, b3: 3, b4: 8, b5: 7, b6: 4 };
+
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const classeDe = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+  function aviso(titulo, texto) {
+    document.title = titulo;
+    document.getElementById('folha').innerHTML = `<div class="aviso"><h1>${esc(titulo)}</h1><p>${esc(texto)}</p></div>`;
+  }
+
+  // Lê os projetos do localStorage do app; sem dados salvos, usa os de exemplo (como o app faz)
+  function lerProjetos() {
+    let estado = null;
+    try { estado = JSON.parse(localStorage.getItem(CHAVE_DADOS)); } catch (e) { estado = null; }
+    if (!estado || !Array.isArray(estado.projetos)) return criarDadosExemplo();
+    return estado.projetos.filter(p => p && typeof p === 'object');
+  }
+
+  // Completa campos que faltem em dados salvos por versões anteriores (não altera o que existe)
+  function completarProjeto(p) {
+    const objeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+    const completar = (alvo, modelo) => {
+      for (const k of Object.keys(modelo)) {
+        const m = modelo[k], v = alvo[k];
+        if (v === undefined || v === null) alvo[k] = m;
+        else if (Array.isArray(m) && !Array.isArray(v)) alvo[k] = m;
+        else if (objeto(m) && !objeto(v)) alvo[k] = m;
+        else if (objeto(m)) completar(v, m);
+      }
+      return alvo;
+    };
+    const modelo = projetoVazio();
+    modelo.inicio = '';
+    completar(p, modelo);
+    for (const k of ['etapas', 'gates']) p[k] = modelo[k].map((m, i) => objeto(p[k][i]) ? completar(p[k][i], m) : m);
+    if (!Number.isInteger(p.etapaAtual) || p.etapaAtual < 0 || p.etapaAtual >= ETAPAS.length) p.etapaAtual = 0;
+    return p;
+  }
+
+  // ---------- Montagem da folha (mesmo arranjo da folha em Excel) ----------
+  function montarFolha(p, branco) {
+    const t = (v) => (branco || vazio(v)) ? '' : esc(v);
+    const c = (v) => `<div class="c">${v}</div>`;
+    const st = (s) => (branco || vazio(s)) ? '' : 'st-' + classeDe(s);
+    const caixa = (v) => `<span class="imp-caixa">${!branco && v ? 'X' : ''}</span>`;
+
+    // Linhas de tabela: dados + linhas em branco até completar n (para preencher à mão)
+    const linhas = (dados, n, ncol, fn) => {
+      const lista = branco ? [] : dados;
+      const excesso = lista.length > n ? lista.length - (n - 1) : 0;
+      const mostrar = excesso ? lista.slice(0, n - 1) : lista;
+      let h = mostrar.map((d, i) => `<tr>${fn(d, i).map(x => `<td class="${x.cls || ''}">${c(x.v ?? '')}</td>`).join('')}</tr>`).join('');
+      if (excesso) h += `<tr><td colspan="${ncol}">${c(`+ ${excesso} itens: veja no aplicativo`)}</td></tr>`;
+      for (let i = mostrar.length + (excesso ? 1 : 0); i < n; i++) h += `<tr>${'<td></td>'.repeat(ncol)}</tr>`;
+      return h;
+    };
+    const tabela = (cls, cols, corpo, cabecalho = true) => `
+      <div class="imp-tabwrap"><table class="imp-tab ${cls}">
+        <colgroup>${cols.map(([, w]) => `<col style="width:${(100 * w / cols.reduce((a, x) => a + x[1], 0)).toFixed(2)}%">`).join('')}</colgroup>
+        ${cabecalho ? `<thead><tr>${cols.map(([n]) => `<th>${n}</th>`).join('')}</tr></thead>` : ''}
+        <tbody>${corpo}</tbody>
+      </table></div>`;
+    const bloco = (n, titulo, corpo) => {
+      const qtd = branco ? 0 : p.anexos.filter(a => a && Number(a.bloco) === n).length;
+      return `<section class="imp-bloco imp-b${n}">
+        <h3><span class="imp-bn">${n}</span>${titulo}${qtd ? `<small>Anexos no aplicativo: ${qtd}</small>` : ''}</h3>
+        <div class="imp-corpo">${corpo}</div></section>`;
+    };
+    const rotR = (R) => R ? `<span class="imp-r ${nivelR(R).classe}">${R} ${nivelR(R).texto}</span>` : '';
+
+    // Barra de etapas e gates
+    let barra = '';
+    for (let e = 0; e < ETAPAS.length; e++) {
+      if (e >= 2) {
+        const g = e - 2, G = p.gates[g];
+        barra += `
+          <div class="imp-gate ${st(G.status)}">
+            <div class="imp-cel-cab"><span class="imp-gs">${GATES[g].sigla}</span> ${GATES[g].nome}</div>
+            <div class="imp-st">${t(G.status)}</div>
+            <div class="imp-linha empilhada"><small>Aprovado por</small><span>${G.status === 'Aprovado' ? t(G.aprovadoPor) : ''}</span></div>
+            <div class="imp-linha"><small>Data</small><span>${G.status === 'Aprovado' ? t(fmtData(G.data)) : ''}</span></div>
+          </div>`;
+      }
+      const E = p.etapas[e];
+      const atual = !branco && e === p.etapaAtual;
+      barra += `
+        <div class="imp-etapa ${st(E.status)} ${atual ? 'atual' : ''}">
+          <div class="imp-cel-cab"><span class="imp-en">${e}</span> ${ETAPAS[e]}</div>
+          <div class="imp-st">${t(E.status)}${atual ? ' · atual' : ''}</div>
+          <div class="imp-linha"><small>Data</small><span>${t(fmtData(E.data))}</span></div>
+        </div>`;
+    }
+
+    // Blocos
+    const pe = p.pedidoEspecial || {};
+    const ehPE = p.tipo === 'Pedido especial' && !branco;
+    const b1 = `
+      <div class="imp-texto ${branco || vazio(p.b1_porque) ? 'pautado' : ''} ${ehPE ? 'com-pe' : ''}">${t(p.b1_porque)}</div>
+      ${ehPE ? `<div class="imp-pe"><b>Pedido especial</b> · Dá para fazer? ${t(pe.daParaFazer)} · Qual o risco? ${t(pe.qualRisco)} · Quantas horas? ${t(pe.quantasHoras)}</div>` : ''}`;
+
+    const b2 = tabela('t2', [['Requisito', 70], ['Meta medível', 82], ['Atingiu?', 22], ['Obs.', 26]],
+      linhas(p.b2_requisitos, LINHAS_IMP.b2, 4, q => [{ v: t(q.requisito) }, { v: t(q.meta) }, { v: t(q.atingiu), cls: st(q.atingiu) }, { v: t(q.obs) }]));
+
+    const b3 = tabela('t3', [['Opção', 52], ['Prós', 62], ['Contras', 62], ['Escolhida', 24]],
+      linhas(p.b3_opcoes, LINHAS_IMP.b3, 4, o => [{ v: t(o.opcao) }, { v: t(o.pros) }, { v: t(o.contras) }, { v: o.escolhida ? 'Sim' : 'Não', cls: o.escolhida ? 'st-sim' : '' }]));
+
+    const b4 = tabela('t4', [['Nº', 7], ['Tipo', 12], ['Risco', 32], ['O que pode acontecer', 40], ['G', 6], ['C', 6], ['R', 16], ['Como evitar', 31], ['Como testar', 31], ['R depois', 19]],
+      linhas(p.b4_riscos, LINHAS_IMP.b4, 10, (r, i) => [
+        { v: i + 1 }, { v: r.tipo === 'Processo' ? 'Proc.' : 'Prod.' }, { v: t(r.risco) }, { v: t(r.oQuePodeAcontecer) },
+        { v: t(r.g) }, { v: t(r.c) }, { v: rotR(calcR(r)) }, { v: t(r.comoEvitar) }, { v: t(r.comoTestar) }, { v: rotR(r.rDepois) }
+      ]));
+
+    const b5 = tabela('t5', [['O que fazer', 106], ['Quem', 34], ['Prazo', 28], ['Status', 32]],
+      linhas(p.b5_plano, LINHAS_IMP.b5, 4, a => [{ v: t(a.oQueFazer) }, { v: t(a.quem) }, { v: t(fmtData(a.prazo)) }, { v: t(a.status), cls: st(a.status) }]));
+
+    const pr = p.b6_prototipo;
+    const b6 = `
+      <div class="imp-checks">
+        <span>${caixa(pr.identificadoNaLinha)} Protótipo identificado na linha</span>
+        <span>${caixa(pr.tempoExtraPlanejado)} Tempo extra planejado</span>
+      </div>
+      ${tabela('t6', [['Risco nº', 20], ['Teste', 72], ['Resultado', 84], ['Passou?', 24]],
+        linhas(pr.testes, LINHAS_IMP.b6, 4, x => [{ v: t(x.riscoN) }, { v: t(x.teste) }, { v: t(x.resultado) }, { v: t(x.passou), cls: st(x.passou) }]))}`;
+
+    let b7c = '';
+    for (let i = 0; i < 5; i++) {
+      b7c += '<tr>' + [ITENS_B7[i], ITENS_B7[i + 5]].map(([k, n], j) =>
+        `<td>${c(`${i + 1 + j * 5}. ${n}`)}</td><td class="${st(p.b7_liberacao[k])}">${c(t(p.b7_liberacao[k]))}</td>`).join('') + '</tr>';
+    }
+    const b7 = tabela('t7', [['Item', 75], ['Status', 25], ['Item', 75], ['Status', 25]], b7c, false);
+
+    const a8 = p.b8_acompanhamento;
+    const b8 = `
+      <div class="imp-b8-linha">
+        <div class="imp-campo"><small>Primeiros carros (nº de série)</small><span>${t(a8.primeirosCarros)}</span></div>
+        <div class="imp-campo"><small>Reclamações em 30 dias</small><span>${t(a8.reclamacoes30)}</span></div>
+        <div class="imp-campo"><small>Reclamações em 180 dias</small><span>${t(a8.reclamacoes180)}</span></div>
+      </div>
+      <div class="imp-campo imp-licoes"><small>Lições aprendidas</small><div class="imp-texto ${branco || vazio(a8.licoes) ? 'pautado' : ''}">${t(a8.licoes)}</div></div>
+      <div class="imp-checks">
+        <span>${caixa(a8.riscosAtualizados)} Riscos atualizados</span>
+        <span>${caixa(a8.guiaAtualizado)} Guia atualizado</span>
+        <span class="imp-enc"><small>Encerrado em</small><span>${t(fmtData(a8.encerradoEm))}</span></span>
+      </div>`;
+
+    const meta = [t(p.metaTexto), t(fmtData(p.prazo))].filter(Boolean).join(' · ');
+    const cel = (rotulo, v) => `<td><small>${rotulo}</small><div class="v">${v}</div></td>`;
+
+    return `
+      <div class="imp">
+        <header class="imp-cab">
+          <span class="imp-logo"><img src="logo-si.png" alt="Santo Inácio Motorhomes"></span>
+          <h1>FOLHA DE PROJETO DE PRODUTO</h1>
+          <span class="imp-form">FR-ENG-001 · Rev. 0</span>
+          <span class="imp-num"><small>Nº</small>${t(p.numero)}</span>
+        </header>
+        <div class="imp-dados">
+          <table><colgroup><col style="width:27.7%"><col style="width:8.9%"><col style="width:9.9%"><col style="width:6.9%"><col style="width:17.8%"><col style="width:10.4%"><col style="width:18.4%"></colgroup>
+            <tr>${cel('Projeto', t(p.nome))}${cel('Tipo', t(p.tipo))}${cel('Origem', t(p.origem))}${cel('Início', t(fmtData(p.inicio)))}${cel('Meta/prazo', meta)}${cel('Responsável', t(p.responsavel))}${cel('Modelo(s)', t(p.modelos))}</tr>
+          </table>
+          <table><colgroup><col style="width:5.5%">${EQUIPE.map(() => '<col>').join('')}</colgroup>
+            <tr><td class="imp-equipe-rot"><b>Equipe</b></td>${EQUIPE.map(([k, n]) => cel(n, t(p.equipe[k]))).join('')}</tr>
+          </table>
+        </div>
+        <div class="imp-etapas">${barra}</div>
+        <div class="imp-colunas">
+          <div class="imp-col">
+            ${bloco(1, 'Por quê?', b1)}
+            ${bloco(2, 'Requisitos e metas', b2)}
+            ${bloco(3, 'Opções estudadas', b3)}
+            ${bloco(4, 'Análise prévia de riscos (FMEA simplificado) · R = G × C', b4)}
+          </div>
+          <div class="imp-col">
+            ${bloco(5, 'Plano de ação', b5)}
+            ${bloco(6, 'Protótipo e testes', b6)}
+            ${bloco(7, 'Industrialização e liberação', b7)}
+            ${bloco(8, 'Acompanhamento e lições', b8)}
+          </div>
+        </div>
+        <footer class="imp-rodape">
+          <span>FR-ENG-001 · Rev. 0 · Demonstração</span>
+          <span>G 1 incômodo · 2 reclamação/retrabalho · 3 segurança &nbsp;|&nbsp; C 1 rara · 2 pode acontecer · 3 vai acontecer &nbsp;|&nbsp; R 1–2 baixo · 3–4 médio · 6–9 alto</span>
+          <span>${branco ? 'Folha em branco' : 'Impresso em ' + fmtDataHora(new Date().toISOString())}</span>
+        </footer>
+      </div>`;
+  }
+
+  // Espera fontes e imagens carregarem para a folha impressa sair igual à da tela
+  async function esperarRecursos() {
+    try { await document.fonts.ready; } catch (e) { /* segue com Arial */ }
+    await Promise.all([...document.images].map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r; })));
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }
+
+  async function iniciar() {
+    const params = new URLSearchParams(location.search);
+    const id = (params.get('id') || '').trim();
+    if (!id) { aviso('Projeto não informado', 'Abra esta página pelo botão "Imprimir A3" do aplicativo, ou use imprimir.html?id=<nº do projeto>.'); return; }
+
+    let p, branco = false;
+    if (id === 'branco') { p = projetoVazio(); p.inicio = ''; branco = true; }
+    else {
+      p = lerProjetos().find(x => x.numero === id || x.id === id);
+      if (!p) { aviso('Projeto não encontrado', `Não há projeto "${id}" salvo neste navegador.`); return; }
+      let perfil = 'Engenharia';
+      try { perfil = localStorage.getItem(CHAVE_PERFIL) || perfil; } catch (e) { /* padrão */ }
+      if (p.sigiloso && perfil !== 'Engenharia') { aviso('Projeto sigiloso', 'Só o perfil Engenharia pode imprimir este projeto.'); return; }
+      completarProjeto(p);
+    }
+
+    try {
+      document.getElementById('folha').innerHTML = montarFolha(p, branco);
+    } catch (e) {
+      console.error(e);
+      aviso('Não foi possível montar a folha', 'Erro: ' + (e && e.message ? e.message : e));
+      return;
+    }
+    document.title = branco ? 'Folha em branco · FR-ENG-001' : `${p.numero || 'Projeto'} · Folha de Projeto`;
+    document.body.dataset.pronto = '1';
+
+    await esperarRecursos();
+    if (params.get('auto') !== '0') window.print();   // só imprime depois que a folha está montada
+  }
+
+  document.getElementById('bt-imprimir').addEventListener('click', () => window.print());
+  document.getElementById('bt-fechar').addEventListener('click', () => window.close());
+  iniciar();
+  </script>
+</body>
+</html>

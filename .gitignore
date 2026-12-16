@@ -1,0 +1,7 @@
+﻿# Arquivos de segredo e lixo do sistema
+.env
+*.env
+*.key
+Thumbs.db
+desktop.ini
+.claude/settings.local.json

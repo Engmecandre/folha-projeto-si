@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Folha de Projeto de Produto · SI</title>
+  <link rel="icon" type="image/png" href="logo-si.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="#/mural" aria-label="Início: Mural de projetos">
+      <span class="logo-caixa"><img src="logo-si.png" alt="Santo Inácio Motorhomes"></span>
+      <span class="marca-txt"><strong>Folha de Projeto de Produto</strong><small>Engenharia de Produto</small></span>
+    </a>
+    <nav class="abas" aria-label="Telas">
+      <a href="#/mural" data-aba="mural">Mural</a>
+      <a href="#/comercial" data-aba="comercial">Visão Comercial</a>
+      <a href="instrucoes.html" target="_blank" rel="noopener">Instruções para o Claude</a>
+    </nav>
+    <div class="topo-dir">
+      <span id="status-salvo" class="status-salvo" role="status" aria-live="polite"></span>
+      <label class="perfil" data-ajuda="perfil">
+        <span>Perfil</span>
+        <select id="perfil" aria-label="Perfil da demonstração"></select>
+      </label>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <noscript><p style="padding:24px">Este aplicativo precisa de JavaScript ativado.</p></noscript>
+  </main>
+
+  <footer class="rodape">
+    <span>Folha de Projeto de Produto · FR-ENG-001 · Rev. 0 · Demonstração</span>
+    <button class="botao-link" data-acao="restaurar">Restaurar dados de exemplo</button>
+  </footer>
+
+  <div id="balao" role="tooltip" hidden></div>
+  <div id="modal" class="modal-fundo" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo"></div>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="impressao" aria-hidden="true"></div>
+
+  <script src="icones.js"></script>
+  <script src="ajuda.js"></script>
+  <script src="regras.js"></script>
+  <script src="dados-exemplo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
