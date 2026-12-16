@@ -35,7 +35,8 @@ const FILTROS_RAPIDOS = [
   ['pedidos', 'Pedidos especiais', 'tfPedidos'],
   ['paradas', 'Paradas', 'tfParadas'],
   ['aguardando', 'Aguardando terceiros', 'tfAguardando'],
-  ['semPrazo', 'Sem prazo', 'tfSemPrazo']
+  ['semPrazo', 'Sem prazo', 'tfSemPrazo'],
+  ['depois', 'Depois (esperam outra)', 'tfDepois']
 ];
 const filtrosTarefa = { quem: lerFiltroQuem(), projeto: '', tema: '', busca: '', rapidos: {} };
 function lerFiltroQuem() { try { return localStorage.getItem(CHAVE_FILTRO_QUEM) || ''; } catch (e) { return ''; } }
@@ -59,6 +60,7 @@ function tarefaVazia() {
   return {
     id: novoIdTarefa(), oQueFazer: '', quem: '', prazo: '', status: 'A fazer',
     categoria: '', prioridade: '', tema: '', origem: '', aguardando: '', obs: '',
+    dependeDe: '', cancelada: '', canceladaEm: '',
     criadaEm: agora, atualizadaEm: agora, feitaEm: '', historico: []
   };
 }
@@ -189,9 +191,11 @@ function renderTarefas() {
         <div class="nt-botoes">
           <button type="submit" class="botao" data-ajuda="tCriar">${icone('mais')} Criar tarefa</button>
           <button type="button" class="botao-sec" data-acao="t-ja-fiz" data-ajuda="tJaFiz">${icone('check')} Já fiz</button>
+          <button type="button" class="botao-sec" data-acao="t-anotar" data-ajuda="tAnotar">Anotar para depois</button>
         </div>
       </form>
       <div id="nt-parecidas"></div>
+      <div id="caixa-entrada"></div>
       <datalist id="lista-pessoas">${pessoas.map(n => `<option value="${esc(n)}">`).join('')}</datalist>` : ''}
 
       <div class="filtros">
@@ -211,6 +215,7 @@ function renderTarefas() {
       <div class="quadro quadro-tarefas" id="quadro-tarefas"></div>
     </section>`;
   renderQuadroTarefas();
+  renderEntrada();
 }
 
 // Fim da semana = próximo domingo
@@ -220,6 +225,9 @@ function estaParada(t) { return alertasTarefa(t).some(a => a.chave === 'tAlertaP
 
 function passaFiltroTarefa({ t, p }) {
   const f = filtrosTarefa, r = f.rapidos;
+  if (estaCancelada(t)) return false;
+  // Próximas ações: a tarefa que espera outra fica em "Depois" e só aparece com o botão "Depois"
+  if (!!r.depois !== estaBloqueada(t)) return false;
   if (f.quem && !nomesDe(t.quem).includes(f.quem)) return false;
   if (f.projeto === ROTINA && p) return false;
   if (f.projeto && f.projeto !== ROTINA && (!p || p.id !== f.projeto)) return false;
@@ -271,7 +279,7 @@ function colunaTarefaHTML(st, col, nome, classeExtra = '', total = col.length) {
 
 function renderQuadroTarefas() {
   if (!$('#quadro-tarefas')) return;
-  const todas = todasTarefas();
+  const todas = tarefasAtivas();
   const lista = todas.filter(passaFiltroTarefa);
   let h = '';
   for (const st of STATUS_TAREFA.slice(0, 3)) {
@@ -288,7 +296,8 @@ function renderQuadroTarefas() {
   });
   $('#quadro-tarefas').innerHTML = h;
 
-  const abertas = todas.filter(x => x.t.status !== 'Feito');
+  const abertas = todas.filter(x => x.t.status !== 'Feito' && !estaBloqueada(x.t));
+  const nDepois = todas.filter(x => estaBloqueada(x.t)).length;
   const vencidas = abertas.filter(x => estaAtrasada(x.t)).length;
   const paradas = abertas.filter(x => estaParada(x.t)).length;
   const filtrado = filtrosTarefa.quem || filtrosTarefa.projeto || filtrosTarefa.tema || filtrosTarefa.busca || Object.values(filtrosTarefa.rapidos).some(Boolean);
@@ -297,6 +306,7 @@ function renderQuadroTarefas() {
     <span><strong>${abertas.length}</strong> ${abertas.length === 1 ? 'aberta' : 'abertas'}</span>
     <span class="${vencidas ? 'resumo-alerta' : ''}">${icone('alerta')} <strong>${vencidas}</strong> com prazo vencido</span>
     <span class="${paradas ? 'resumo-atencao' : ''}">${icone('relogio')} <strong>${paradas}</strong> parada${paradas === 1 ? '' : 's'} há mais de ${DIAS_PARADA} dias</span>
+    ${nDepois && !filtrosTarefa.rapidos.depois ? `<span>${icone('seta')} <strong>${nDepois}</strong> em "Depois" (esperam outra tarefa)</span>` : ''}
     ${filtrado ? `<span class="resumo-filtro">Mostrando ${lista.length} de ${todas.length} · <button class="botao-link" data-acao="t-limpar-filtros">Limpar filtros</button></span>` : ''}
     ${anteriores.length ? `<button class="botao-link botao-meses" data-acao="t-meses-anteriores" data-ajuda="tMesesAnteriores">Concluídas em ${anteriores.slice(0, 3).map(nomeMes).join(', ')}${anteriores.length > 3 ? '...' : ''} ${icone('seta')}</button>` : ''}`;
 }
@@ -320,6 +330,7 @@ function cartaoTarefaHTML({ t, p }) {
         <span>${icone('calendario')} ${t.status === 'Feito' && t.feitaEm ? 'Feita em ' + fmtData(t.feitaEm.slice(0, 10)) : t.prazo ? fmtData(t.prazo) : 'Sem prazo'}</span>
       </div>
       ${t.categoria && t.categoria !== 'Qualidade e reclamação' ? `<span class="etiqueta etiqueta-cat">${esc(t.categoria)}</span>` : ''}
+      ${estaBloqueada(t) ? `<div class="cartao-depois">${icone('relogio')} Depois de: ${esc(predecessora(t).t.oQueFazer.slice(0, 60))}</div>` : ''}
       ${t.status === 'Aguardando terceiros' && t.aguardando ? `<div class="cartao-aguardando">${icone('relogio')} ${esc(t.aguardando)}</div>` : ''}
       ${al.length ? `<ul class="alertas">${al.map(a => `<li class="alerta alerta-${a.chave}">${icone('alerta')} ${esc(a.texto)}</li>`).join('')}</ul>` : ''}
     </article>`;
@@ -402,6 +413,7 @@ function mudarStatus(achado, novo) {
   tocar(t);
   registrarTarefa(t, `Mudou de "${antes}" para "${novo}"`);
   if (p && novo === 'Feito') registrar(p, `Concluiu a tarefa "${t.oQueFazer.slice(0, 50)}"`);
+  avisarLiberadas(t);
   salvar();
   return true;
 }
@@ -459,6 +471,7 @@ function abrirTarefa(id, focoId) {
           ${opcoesP.map(x => `<option value="${x.id}" ${projSel === x.id ? 'selected' : ''}>${esc(nomeProjetoCurto(x))}</option>`).join('')}
         </select></label>
       ${p ? `<p class="painel-link"><a href="#/projeto/${p.id}" data-acao="t-abrir-folha" data-id="${p.id}">${icone('seta')} Abrir a folha do projeto (esta tarefa está no bloco 5)</a></p>` : ''}
+      ${painelGtdHTML(t, p)}
       <label class="campo" data-ajuda="tAguardando"><span class="rotulo">Aguardando quem ou o quê?</span>
         <input id="tp-aguardando" data-t="aguardando" type="text" value="${esc(t.aguardando)}" placeholder="Ex.: Fornecedor da borracha: amostra" ${dis}></label>
       <label class="campo" data-ajuda="tObs"><span class="rotulo">Observações</span>
@@ -477,7 +490,8 @@ function abrirTarefa(id, focoId) {
 
 function fecharTarefa() {
   tarefaAberta = null;
-  if (document.body.dataset.tela === 'tarefas') renderQuadroTarefas();
+  if (document.body.dataset.tela === 'tarefas') { renderQuadroTarefas(); renderEntrada(); }
+  else if (projetoAberto && proj(projetoAberto)) renderFolha(proj(projetoAberto));
 }
 
 // Muda a tarefa de lugar: Rotina/Suporte <-> bloco 5 de um projeto
@@ -527,10 +541,15 @@ document.addEventListener('change', ev => {
   if (el.dataset.t) {
     const a = acharTarefa(tarefaAberta);
     if (!a) return;
-    const nomes = { oQueFazer: 'o texto', quem: 'quem', prazo: 'o prazo', categoria: 'a categoria', prioridade: 'a cor', tema: 'o tema', aguardando: 'de quem depende', obs: 'as observações' };
+    const nomes = { oQueFazer: 'o texto', quem: 'quem', prazo: 'o prazo', categoria: 'a categoria', prioridade: 'a cor', tema: 'o tema', dependeDe: 'a tarefa anterior', aguardando: 'de quem depende', obs: 'as observações' };
     if (['tema', 'prioridade', 'categoria'].includes(el.dataset.t) && $('#tp-prioridade-txt')) {
       const pr = prioridadeDe(a.t, a.p);
       $('#tp-prioridade-txt').innerHTML = `${seloCor(pr.cor)} ${esc(textoPrioridade(pr))}`;
+    }
+    if (el.dataset.t === 'dependeDe') {
+      registrarTarefa(a.t, el.value ? `Passou a esperar "${(acharTarefa(el.value) || { t: { oQueFazer: '' } }).t.oQueFazer.slice(0, 50)}"` : 'Não espera mais outra tarefa');
+      salvar(); abrirTarefa(a.t.id, 'tp-dependeDe');
+      return;
     }
     registrarTarefa(a.t, `Alterou ${nomes[el.dataset.t] || el.dataset.t}${['quem', 'prazo', 'categoria', 'prioridade', 'tema'].includes(el.dataset.t) && el.value ? ': ' + (el.dataset.t === 'prazo' ? fmtData(el.value) : el.dataset.t === 'tema' ? (temaPorId(el.value) || {}).nome : el.value) : ''}`);
     salvar();

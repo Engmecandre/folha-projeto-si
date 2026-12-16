@@ -272,14 +272,18 @@ function criarTarefasExemplo(projetos) {
   ];
 
   // Tarefas ligadas aos projetos de exemplo (entram no bloco 5)
+  // Próximas ações (GTD): a 2ª tarefa só aparece no Kanban quando a 1ª for feita
+  const pesar = t('Pesar o protótipo por eixo com os tanques cheios', 'Andr3', 'A fazer', { prazo: 8, categoria: 'P&D e testes', criada: 3 });
+  const instrucao = t('Atualizar a instrução de montagem do 8.9 com o peso por eixo', 'Marc0s', 'A fazer', { prazo: 15, categoria: 'Instrução de trabalho', criada: 3 });
+  instrucao.dependeDe = pesar.id;
+  const ensaio = t('Repetir o ensaio de 5.000 ciclos com a bucha de nylon', 'Marc0s', 'Aguardando terceiros',
+    { prazo: 5, categoria: 'P&D e testes', prioridade: 'laranja', aguardando: 'Fornecedor: buchas de nylon da amostra 2', criada: 7, mexida: 4 });
+  const importada = t('Comprar a mola importada da Itália para comparar', 'Marc0s', 'A fazer', { prazo: 10, categoria: 'Fornecedor e compras', criada: 9 });
+  importada.cancelada = 'O fornecedor nacional entregou a mola com a mesma força; não precisa importar';
+  importada.canceladaEm = atras(2, '10:00');
   const doProjeto = {
-    'PP-2026-001': [
-      t('Pesar o protótipo por eixo com os tanques cheios', 'Andr3', 'A fazer', { prazo: 8, categoria: 'P&D e testes', criada: 3 })
-    ],
-    'PP-2026-002': [
-      t('Repetir o ensaio de 5.000 ciclos com a bucha de nylon', 'Marc0s', 'Aguardando terceiros',
-        { prazo: 5, categoria: 'P&D e testes', prioridade: 'laranja', aguardando: 'Fornecedor: buchas de nylon da amostra 2', criada: 7, mexida: 4 })
-    ],
+    'PP-2026-001': [pesar, instrucao],
+    'PP-2026-002': [ensaio, importada],
     'PP-2026-003': [
       t('Pedir ao Pós-Vendas a lista de carros com infiltração no passa-fio', 'Andr3', 'Feito', { prazo: -5, categoria: 'Qualidade e reclamação', criada: 12, feita: 5 })
     ],
@@ -307,6 +311,15 @@ function criarEstadoExemplo() {
   if (p3) p3.tema = 'infiltracoes';   // passa-fio estanque = tema Infiltrações
   return {
     projetos, tarefas: criarTarefasExemplo(projetos).concat(criarTarefasPlano()),
-    temas: criarTemasExemplo(), ciclos: [], cicloAtual: Object.assign({}, CICLO_1), planoImportado: true
+    temas: criarTemasExemplo(), ciclos: [], cicloAtual: Object.assign({}, CICLO_1), planoImportado: true,
+    // Caixa de entrada e "Algum dia / talvez" (GTD)
+    entrada: [
+      { id: 'e1', texto: 'Rafael comentou ruído no slide-out do carro 1220', quem: 'Andr3', criadaEm: new Date(Date.now() - 3 * 3600e3).toISOString() },
+      { id: 'e2', texto: 'Ligar para o fornecedor de borracha sobre a amostra de silicone', quem: 'Marc0s', criadaEm: new Date(Date.now() - 26 * 3600e3).toISOString() }
+    ],
+    algumDia: [
+      { id: 'i1', texto: 'Estudar portas de correr com chapa sanduíche pronta (fornecedor da China)', quem: 'Andr3', criadaEm: '2026-11-20T10:00:00' },
+      { id: 'i2', texto: 'Bancada para testar o sistema elétrico completo antes de montar no carro', quem: 'Andr3', criadaEm: '2026-12-02T15:00:00' }
+    ]
   };
 }
