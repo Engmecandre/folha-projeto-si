@@ -243,6 +243,20 @@ document.addEventListener('click', ev => {
       if (!x) break;
       salvar(); renderEntrada();
       const tit = $('#nt-titulo');
+      if (!tit) {
+        // Fora do Kanban (ex.: revisão semanal): cria a tarefa direto e abre o painel para completar
+        const t = tarefaVazia();
+        Object.assign(t, { oQueFazer: x.texto, quem: x.quem, prazo: somarDias(hojeISO(), PRAZO_PADRAO) });
+        const tm = /^\s*pedido especial/i.test(x.texto) ? null : sugerirTema(x.texto);
+        if (tm) t.tema = tm.id;
+        if (/^\s*pedido especial/i.test(x.texto)) t.categoria = 'Pedido especial';
+        registrarTarefa(t, 'Criou a tarefa a partir da caixa de entrada');
+        estado.tarefas.push(t);
+        salvar();
+        abrirTarefa(t.id);
+        aviso('Tarefa criada com prazo para daqui a 7 dias. Confira quem, prazo e tema.');
+        break;
+      }
       tit.value = x.texto;
       if (x.quem) $('#nt-quem').value = x.quem;
       tit.focus();
