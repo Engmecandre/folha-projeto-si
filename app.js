@@ -65,6 +65,8 @@ function completarTemas(e) {
   // Caixa de entrada e "Algum dia / talvez" (gtd.js)
   if (!Array.isArray(e.entrada)) e.entrada = [];
   if (!Array.isArray(e.algumDia)) e.algumDia = [];
+  // Reclamações e NC digitadas por mês no Painel (painel.js)
+  if (!e.indicadores || typeof e.indicadores !== 'object' || Array.isArray(e.indicadores)) e.indicadores = {};
   return e;
 }
 
@@ -161,6 +163,7 @@ function rotear() {
   if (tela === 'comercial') { renderComercial(); marcarAba('comercial'); return; }
   if (perfil === 'Comercial' && tela !== 'mural') { location.replace('#/comercial'); return; }
   if (tela === 'temas') { renderTemas(); marcarAba('temas'); return; }
+  if (tela === 'painel') { renderPainel(); marcarAba('painel'); return; }
   if (tela === 'tarefa') {
     // #/tarefa/<id> abre o Kanban com o painel da tarefa (usado pelos links "parecidas já concluídas")
     renderTarefas();
@@ -1334,7 +1337,7 @@ function salvarCopia() {
   const dia = [hoje.getFullYear(), String(hoje.getMonth() + 1).padStart(2, '0'), String(hoje.getDate()).padStart(2, '0')].join('-');
   const copia = { app: 'folha-projeto-si', versao: 3, salvoEm: hoje.toISOString(), projetos: estado.projetos, tarefas: estado.tarefas,
     temas: estado.temas, ciclos: estado.ciclos, cicloAtual: estado.cicloAtual, planoImportado: !!estado.planoImportado,
-    entrada: estado.entrada, algumDia: estado.algumDia };
+    entrada: estado.entrada, algumDia: estado.algumDia, indicadores: estado.indicadores };
   const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
@@ -1363,7 +1366,7 @@ $('#arquivo-copia').addEventListener('change', ev => {
     // Cópias antigas (até a versão 2) não têm temas: ficam com os temas do 1º ciclo, sem importar o plano de novo
     copiaLida = completarTemas({ projetos: projetos.map(completarProjeto), tarefas,
       temas: dados.temas, ciclos: dados.ciclos, cicloAtual: dados.cicloAtual, planoImportado: true,
-      entrada: dados.entrada, algumDia: dados.algumDia });
+      entrada: dados.entrada, algumDia: dados.algumDia, indicadores: dados.indicadores });
     const quando = dados.salvoEm ? ` salva em ${esc(fmtDataHora(dados.salvoEm))}` : '';
     abrirModal('Abrir cópia',
       `<p>A cópia${quando} tem <strong>${qtdProjetos(projetos.length)}</strong> e <strong>${qtdTarefas(contarTarefas(copiaLida))}</strong>.</p>

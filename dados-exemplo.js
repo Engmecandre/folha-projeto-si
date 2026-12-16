@@ -258,9 +258,9 @@ function criarTarefasExemplo(projetos) {
       { prazo: 2, categoria: 'Reunião e rotina', criada: 2 }),
     // Concluídas em meses anteriores: aparecem nas colunas "Feito" de cada mês e na caixa "parecidas já concluídas"
     t('Pedido especial 7.3: suporte para galão de água mineral na tulha do gerador', 'Marc0s', 'Feito',
-      { prazo: -55, categoria: 'Pedido especial', criada: 60, feita: 56, obs: 'Chapa dobrada de 1,5 mm presa com 4 rebites na tulha. Desenho na pasta Pedidos especiais/2026/galão.' }),
+      { prazo: -55, categoria: 'Pedido especial', criada: 58, feita: 56, obs: 'Chapa dobrada de 1,5 mm presa com 4 rebites na tulha. Desenho na pasta Pedidos especiais/2026/galão.' }),
     t('Pedido especial 7.5: corrediça para freezer na tulha do gerador', 'Marc0s', 'Feito',
-      { prazo: -33, categoria: 'Pedido especial', criada: 38, feita: 34, obs: 'Corrediça telescópica de 45 kg. Conferir a altura da tampa da tulha antes de liberar.' }),
+      { prazo: -33, categoria: 'Pedido especial', criada: 36, feita: 34, obs: 'Corrediça telescópica de 45 kg. Conferir a altura da tampa da tulha antes de liberar.' }),
     t('Pedido especial 8.5: suportes para fixar 2 cadeiras no bagageiro', 'Marc0s', 'Feito',
       { prazo: -80, categoria: 'Pedido especial', criada: 85, feita: 82, obs: 'Dois suportes em tubo 20 x 20 com velcro. Foto na pasta do carro.' }),
     t('Pedido especial 7.3: adega no móvel de entrada', 'Gust4vo', 'Feito',
