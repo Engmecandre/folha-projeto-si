@@ -7,7 +7,7 @@ const CHAVE_DADOS = 'folhaSI.v1';
 const CHAVE_PERFIL = 'folhaSI.perfil';
 const PERFIS = ['Engenharia', 'Aprovador', 'Comercial'];
 
-let estado = null;          // { projetos: [...] }
+let estado = null;          // { projetos: [...], tarefas: [...] } (tarefas = Rotina/Suporte; as de projeto ficam no bloco 5)
 let perfil = 'Engenharia';
 let projetoAberto = null;   // id do projeto exibido na folha
 const filtros = { tipo: '', responsavel: '', busca: '' };
@@ -30,11 +30,17 @@ function carregar() {
     if (s) estado = JSON.parse(s);
   } catch (e) { estado = null; }
   if (!estado || !Array.isArray(estado.projetos)) {
-    estado = { projetos: criarDadosExemplo() };
+    estado = criarEstadoExemplo();
     gravar();
   } else {
     // Dados salvos por versões anteriores podem não ter campos novos: completa sem alterar o que já existe
     estado.projetos = estado.projetos.filter(p => p && typeof p === 'object').map(completarProjeto);
+    if (!Array.isArray(estado.tarefas)) {
+      // Primeira vez com o Kanban de tarefas: traz as tarefas de exemplo (e as liga aos projetos de exemplo, se existirem)
+      estado.tarefas = criarTarefasExemplo(estado.projetos);
+    } else {
+      estado.tarefas = estado.tarefas.filter(t => t && typeof t === 'object').map(completarTarefa);
+    }
     gravar();
   }
   try {
@@ -65,6 +71,8 @@ function completarProjeto(p) {
     p[k] = modelo[k].map((m, i) => objeto(p[k][i]) ? completar(p[k][i], m) : m);
   }
   if (!Number.isInteger(p.etapaAtual) || p.etapaAtual < 0 || p.etapaAtual >= ETAPAS.length) p.etapaAtual = 0;
+  // As ações do bloco 5 são as tarefas do projeto no Kanban
+  p.b5_plano = p.b5_plano.filter(a => a && typeof a === 'object').map(completarTarefa);
   return p;
 }
 
@@ -133,6 +141,13 @@ function rotear() {
   }
   if (tela === 'comercial') { renderComercial(); marcarAba('comercial'); return; }
   if (perfil === 'Comercial' && tela !== 'mural') { location.replace('#/comercial'); return; }
+  if (tela === 'tarefas') {
+    // #/tarefas/<id do projeto> abre o Kanban já filtrado pelo projeto
+    if (partes[1]) filtrosTarefa.projeto = partes[1] === ROTINA || (proj(partes[1]) && visivel(proj(partes[1]))) ? partes[1] : '';
+    renderTarefas();
+    marcarAba('tarefas');
+    return;
+  }
   renderMural();
   marcarAba('mural');
 }
@@ -636,7 +651,7 @@ function bloco5HTML(p) {
       <td>${campo({ solto: true, id: `b5-${i}-oQueFazer`, c: `b5_plano.${i}.oQueFazer`, rotulo: `Bloco 5 · Ação ${i + 1}`, ajuda: 'b5_oque', valor: a.oQueFazer, ph: 'Comece com verbo' , tipo: 'auto' })}</td>
       <td>${campo({ solto: true, id: `b5-${i}-quem`, c: `b5_plano.${i}.quem`, rotulo: `Bloco 5 · Quem faz a ação ${i + 1}`, ajuda: 'b5_quem', valor: a.quem })}</td>
       <td>${campo({ solto: true, id: `b5-${i}-prazo`, c: `b5_plano.${i}.prazo`, rotulo: `Bloco 5 · Prazo da ação ${i + 1}`, ajuda: 'b5_prazo', valor: a.prazo, tipo: 'date' })}</td>
-      <td>${campo({ solto: true, id: `b5-${i}-status`, c: `b5_plano.${i}.status`, rotulo: `Bloco 5 · Status da ação ${i + 1}`, ajuda: 'b5_status', valor: a.status, tipo: 'select', opcoes: ['A fazer', 'Em andamento', 'Feito'], classeValor: 'v-' + classeDe(a.status) })}</td>
+      <td>${campo({ solto: true, id: `b5-${i}-status`, c: `b5_plano.${i}.status`, rotulo: `Bloco 5 · Status da ação ${i + 1}`, ajuda: 'b5_status', valor: a.status, tipo: 'select', opcoes: STATUS_TAREFA, classeValor: 'v-' + classeDe(a.status) })}</td>
       <td class="col-acao">${botaoRemover('b5_plano', i, `ação ${i + 1}`)}</td>
     </tr>`).join('');
   return `
@@ -644,7 +659,10 @@ function bloco5HTML(p) {
       <thead><tr><th data-ajuda="b5_oque">O que fazer</th><th data-ajuda="b5_quem">Quem</th><th data-ajuda="b5_prazo">Prazo</th><th data-ajuda="b5_status">Status</th><th class="col-acao"></th></tr></thead>
       <tbody>${linhas || '<tr><td colspan="5" class="vazio-tabela">Nenhuma ação ainda.</td></tr>'}</tbody>
     </table></div>
-    ${botaoAdicionar('add-b5', 'b5_plano', 'Ação')}`;
+    <div class="b5-rodape">
+      ${botaoAdicionar('add-b5', 'b5_plano', 'Ação')}
+      <a class="botao-link" href="#/tarefas/${p.id}" data-ajuda="b5_kanban">${icone('seta')} Ver estas ações no Kanban de tarefas</a>
+    </div>`;
 }
 
 // ---------- Bloco 6 ----------
@@ -781,13 +799,14 @@ function statusAssistente(p) {
 function atualizarTela() {
   if (projetoAberto && proj(projetoAberto)) renderFolha(proj(projetoAberto));
   else if (document.body.dataset.tela === 'comercial') renderComercial();
+  else if (document.body.dataset.tela === 'tarefas') renderTarefas();
   else renderMural();
 }
 
 // =====================================================================
 // Painéis (gate, etapa, anexo, avisos)
 // =====================================================================
-function abrirModal(titulo, corpo, botoes = '') {
+function abrirModal(titulo, corpo, botoes = '', focoSeletor = null) {
   const m = $('#modal');
   $('.modal', m).innerHTML = `
     <header class="modal-cab"><h2 id="modal-titulo">${titulo}</h2>
@@ -796,7 +815,7 @@ function abrirModal(titulo, corpo, botoes = '') {
     <footer class="modal-rodape">${botoes}<button class="botao-sec" data-acao="fechar-modal">Fechar</button></footer>`;
   m.hidden = false;
   document.body.classList.add('com-modal');
-  const foco = $('.modal-corpo input:not([disabled]), .modal-corpo textarea:not([disabled])', m) || $('.modal-rodape .botao', m) || $('[data-acao="fechar-modal"]', m);
+  const foco = (focoSeletor && $(focoSeletor, m)) || $('.modal-corpo input:not([disabled]), .modal-corpo textarea:not([disabled])', m) || $('.modal-rodape .botao', m) || $('[data-acao="fechar-modal"]', m);
   setTimeout(() => foco && foco.focus(), 30);
 }
 function fecharModal() {
@@ -1007,6 +1026,7 @@ document.addEventListener('input', ev => {
   if (!el.dataset.c || !projetoAberto || !podeEditar()) return;
   const p = proj(projetoAberto);
   definir(p, el.dataset.c, valorDe(el));
+  tocarAcaoB5(p, el.dataset.c);
   if (el.dataset.c === 'nome') $('#titulo-projeto').textContent = el.value || 'Projeto sem nome';
   salvar();
   if (el.tagName !== 'SELECT' && el.type !== 'checkbox') atualizarDerivados(p);
@@ -1029,12 +1049,25 @@ document.addEventListener('change', ev => {
   const p = proj(projetoAberto);
   const valor = valorDe(el);
   definir(p, el.dataset.c, valor);
+  tocarAcaoB5(p, el.dataset.c, valor);
   let txt = valor === true ? 'marcou' : valor === false ? 'desmarcou' : 'alterou';
   registrar(p, `${txt[0].toUpperCase() + txt.slice(1)} "${el.dataset.rotulo}"${typeof valor !== 'boolean' && !vazio(valor) && String(valor).length < 40 ? ': ' + valor : ''}`);
   salvar();
   if (el.tagName === 'SELECT' || el.type === 'checkbox') renderFolha(p, el.id);
   else atualizarDerivados(p);
 });
+
+// Ação do bloco 5 editada na folha: atualiza a tarefa correspondente no Kanban (data da mudança e "feita em")
+function tocarAcaoB5(p, caminho, valor) {
+  const m = /^b5_plano\.(\d+)\.(\w+)$/.exec(caminho);
+  const t = m && p.b5_plano[Number(m[1])];
+  if (!t) return;
+  tocar(t);
+  if (m[2] === 'status' && valor !== undefined) {
+    t.feitaEm = valor === 'Feito' ? new Date().toISOString() : '';
+    registrarTarefa(t, `Mudou para "${valor}" na folha do projeto`);
+  }
+}
 
 function irParaCampo(id) {
   const el = document.getElementById(id);
@@ -1054,7 +1087,7 @@ const LINHA_NOVA = {
   b2_requisitos: () => ({ requisito: '', meta: '', atingiu: '', obs: '' }),
   b3_opcoes: () => ({ opcao: '', pros: '', contras: '', escolhida: false }),
   b4_riscos: () => ({ tipo: 'Produto', risco: '', oQuePodeAcontecer: '', g: null, c: null, comoEvitar: '', comoTestar: '', rDepois: null }),
-  b5_plano: () => ({ oQueFazer: '', quem: '', prazo: '', status: 'A fazer' }),
+  b5_plano: () => tarefaVazia(),
   'b6_prototipo.testes': () => ({ riscoN: null, teste: '', resultado: '', passou: '' })
 };
 const PRIMEIRO_CAMPO = {
@@ -1118,7 +1151,7 @@ document.addEventListener('click', ev => {
     case 'acao-do-teste': {
       if (!p || !podeEditar()) break;
       const t = p.b6_prototipo.testes[Number(b.dataset.j)];
-      p.b5_plano.push({ oQueFazer: `Corrigir e repetir o teste: ${t.teste}`, quem: p.responsavel, prazo: '', status: 'A fazer' });
+      p.b5_plano.push(Object.assign(tarefaVazia(), { oQueFazer: `Corrigir e repetir o teste: ${t.teste}`, quem: p.responsavel, categoria: 'P&D e testes' }));
       registrar(p, 'Adicionou ação no bloco 5 para o teste que não passou');
       salvar();
       renderFolha(p, `b5-${p.b5_plano.length - 1}-prazo`);
@@ -1215,18 +1248,20 @@ document.addEventListener('click', ev => {
     case 'confirmar-abrir-copia':
       if (copiaLida) {
         estado = copiaLida; copiaLida = null;
+        filtrosTarefa.projeto = '';
         gravar(); fecharModal();
-        aviso('Cópia aberta. Os projetos foram substituídos.');
+        aviso('Cópia aberta. Os projetos e as tarefas foram substituídos.');
         if (location.hash === '#/mural' || location.hash === '') rotear(); else location.hash = '#/mural';
       }
       break;
     case 'restaurar':
       abrirModal('Restaurar dados de exemplo',
-        '<p>Isto apaga tudo o que foi feito neste navegador e volta aos 5 projetos de exemplo.</p><p>Use antes de ensaiar ou de apresentar.</p>',
+        '<p>Isto apaga tudo o que foi feito neste navegador e volta aos 5 projetos e às tarefas de exemplo.</p><p>Use antes de ensaiar ou de apresentar.</p>',
         '<button class="botao botao-perigo" data-acao="confirmar-restaurar">Restaurar agora</button>');
       break;
     case 'confirmar-restaurar':
-      estado = { projetos: criarDadosExemplo() };
+      estado = criarEstadoExemplo();
+      filtrosTarefa.projeto = '';
       gravar(); fecharModal();
       aviso('Dados de exemplo restaurados.');
       if (location.hash === '#/mural' || location.hash === '') rotear(); else location.hash = '#/mural';
@@ -1255,12 +1290,14 @@ document.addEventListener('keydown', ev => {
 // =====================================================================
 let copiaLida = null;   // dados lidos do arquivo, à espera da confirmação
 const qtdProjetos = (n) => `${n} ${n === 1 ? 'projeto' : 'projetos'}`;
+const qtdTarefas = (n) => `${n} ${n === 1 ? 'tarefa' : 'tarefas'}`;
+const contarTarefas = (e) => e.tarefas.length + e.projetos.reduce((s, p) => s + p.b5_plano.length, 0);
 
 function salvarCopia() {
   gravar();
   const hoje = new Date();
   const dia = [hoje.getFullYear(), String(hoje.getMonth() + 1).padStart(2, '0'), String(hoje.getDate()).padStart(2, '0')].join('-');
-  const copia = { app: 'folha-projeto-si', versao: 1, salvoEm: hoje.toISOString(), projetos: estado.projetos };
+  const copia = { app: 'folha-projeto-si', versao: 2, salvoEm: hoje.toISOString(), projetos: estado.projetos, tarefas: estado.tarefas };
   const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
@@ -1269,7 +1306,7 @@ function salvarCopia() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  aviso(`Cópia salva com ${qtdProjetos(estado.projetos.length)}. Guarde o arquivo numa pasta segura.`);
+  aviso(`Cópia salva com ${qtdProjetos(estado.projetos.length)} e ${qtdTarefas(contarTarefas(estado))}. Guarde o arquivo numa pasta segura.`);
 }
 
 $('#arquivo-copia').addEventListener('change', ev => {
@@ -1284,11 +1321,13 @@ $('#arquivo-copia').addEventListener('change', ev => {
       abrirModal('Arquivo não reconhecido', '<p>Este arquivo não é uma cópia da Folha de Projeto. Escolha um arquivo salvo pelo botão "Salvar cópia".</p>');
       return;
     }
-    copiaLida = { projetos: projetos.map(completarProjeto) };
+    // Cópias antigas (versão 1) não têm tarefas de rotina: as ações dos projetos vêm no bloco 5
+    const tarefas = Array.isArray(dados.tarefas) ? dados.tarefas.filter(t => t && typeof t === 'object').map(completarTarefa) : [];
+    copiaLida = { projetos: projetos.map(completarProjeto), tarefas };
     const quando = dados.salvoEm ? ` salva em ${esc(fmtDataHora(dados.salvoEm))}` : '';
     abrirModal('Abrir cópia',
-      `<p>A cópia${quando} tem <strong>${qtdProjetos(projetos.length)}</strong>.</p>
-       <p>Abrir substitui o que está neste navegador (${qtdProjetos(estado.projetos.length)}). Se quiser guardar os atuais, clique antes em "Salvar cópia".</p>`,
+      `<p>A cópia${quando} tem <strong>${qtdProjetos(projetos.length)}</strong> e <strong>${qtdTarefas(contarTarefas(copiaLida))}</strong>.</p>
+       <p>Abrir substitui o que está neste navegador (${qtdProjetos(estado.projetos.length)} e ${qtdTarefas(contarTarefas(estado))}). Se quiser guardar os atuais, clique antes em "Salvar cópia".</p>`,
       '<button class="botao botao-perigo" data-acao="confirmar-abrir-copia">Abrir e substituir</button>');
   };
   leitor.readAsText(arq);

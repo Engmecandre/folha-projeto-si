@@ -199,3 +199,96 @@ function criarDadosExemplo() {
 
   return [p1, p2, p3, p4, p5];
 }
+
+// ---------------------------------------------------------------------
+// Tarefas de exemplo do Kanban. Títulos e categorias inspirados no que a
+// Engenharia registra hoje no Jira (levantamento de 16/12/2026), com foco
+// na Qualidade de Produto. Nomes de clientes foram trocados por modelo/carro.
+// Devolve as tarefas de Rotina/Suporte e liga as de projeto ao bloco 5
+// dos projetos de exemplo que existirem na lista recebida.
+// ---------------------------------------------------------------------
+function criarTarefasExemplo(projetos) {
+  const rel = (dias) => { const d = new Date(); d.setDate(d.getDate() + dias); return isoDe(d); };
+  const atras = (dias, hora = '09:30') => { const d = new Date(); d.setDate(d.getDate() - dias); const [h, m] = hora.split(':'); d.setHours(+h, +m, 0, 0); return d.toISOString(); };
+  // t(texto, quem, status, { prazo, categoria, prioridade, aguardando, obs, criada, mexida, feita })
+  const t = (oQueFazer, quem, status, o = {}) => {
+    const criada = atras(o.criada ?? 5);
+    const mexida = o.mexida === undefined ? criada : atras(o.mexida, '14:00');
+    return Object.assign(tarefaVazia(), {
+      oQueFazer, quem, status,
+      prazo: o.prazo === undefined ? '' : rel(o.prazo),
+      categoria: o.categoria || '', prioridade: o.prioridade || '',
+      aguardando: o.aguardando || '', obs: o.obs || '',
+      criadaEm: criada, atualizadaEm: status === 'Feito' ? atras(o.feita ?? 0, '08:30') : mexida,
+      feitaEm: status === 'Feito' ? atras(o.feita ?? 0, '08:30') : '',
+      historico: [{ quem: 'Engenharia', quando: criada, oQue: 'Criou a tarefa' }]
+    });
+  };
+
+  const rotina = [
+    t('Analisar reclamação de infiltração na claraboia da van 7.3', 'André', 'Em andamento',
+      { prazo: 2, categoria: 'Qualidade e reclamação', prioridade: 'vermelha', criada: 4, mexida: 1, obs: 'Veio do Pós-Vendas (Rafael). Tema do Plano de Qualidade: Infiltrações.' }),
+    t('Verificar parafusos maiores para a roda de liga Iveco', 'André', 'A fazer',
+      { prazo: -4, categoria: 'Qualidade e reclamação', prioridade: 'laranja', criada: 20, mexida: 11 }),
+    t('Investigar o empenamento das portas dos móveis', 'Gustavo', 'Em andamento',
+      { prazo: 6, categoria: 'Qualidade e reclamação', prioridade: 'laranja', criada: 40, mexida: 21, obs: 'Causa raiz ainda não achada. Se crescer, virar projeto (tema Portas).' }),
+    t('Revisar a vedação das portas dos bagageiros com o fornecedor da borracha', 'Arthur', 'Aguardando terceiros',
+      { prazo: 9, categoria: 'Fornecedor e compras', aguardando: 'Fornecedor da borracha: amostra do perfil novo', criada: 12, mexida: 6 }),
+    t('Pedir ao fornecedor de fibra o perfil novo da porta de correr', 'Marcos', 'Aguardando terceiros',
+      { prazo: -2, categoria: 'Fornecedor e compras', prioridade: 'amarela', aguardando: 'Fornecedor de fibra: orçamento e prazo', criada: 25, mexida: 18 }),
+    t('Rever o latão segmentado do banco Mercedes', 'Marcos', 'A fazer',
+      { categoria: 'Melhoria', criada: 44, mexida: 40 }),
+    t('Testar a câmera 360 da importadora', 'André', 'Aguardando terceiros',
+      { prazo: 12, categoria: 'P&D e testes', aguardando: 'Importadora: entrega da amostra', criada: 8, mexida: 3 }),
+    t('Ajustar o recorte da janela da cúpula do 7.5M', 'Gustavo', 'Em andamento',
+      { prazo: 3, categoria: 'Desenho e ajuste', criada: 3, mexida: 0 }),
+    t('Cadastrar a lingueta das portas dos bagageiros na estrutura', 'Gustavo', 'A fazer',
+      { prazo: 5, categoria: 'Cadastro e estrutura', criada: 2 }),
+    t('Pedido especial 73M02: tampa rebaixada do gerador para caber cervejeira', 'Gustavo', 'A fazer',
+      { prazo: 1, categoria: 'Pedido especial', prioridade: 'amarela', criada: 1 }),
+    t('Responder a dúvida da linha B sobre a fixação do quebra-vento', 'Gustavo', 'Feito',
+      { prazo: 0, categoria: 'Suporte à linha', criada: 1, feita: 1 }),
+    t('Imprimir os desenhos dos tanques para o setor de solda', 'Gustavo', 'Feito',
+      { prazo: 0, categoria: 'Suporte à linha', criada: 0, feita: 0 }),
+    t('Atualizar a IT do sensor de nível da caixa d\'água da van 7.3', 'Gustavo', 'Feito',
+      { prazo: -2, categoria: 'Instrução de trabalho', criada: 9, feita: 3 }),
+    t('Detalhar o desenho da caixa rebaixada para a metalúrgica', 'André', 'Feito',
+      { prazo: -6, categoria: 'Desenho e ajuste', criada: 15, feita: 6 }),
+    t('Preparar a reunião semanal de priorização do Plano de Qualidade', 'André', 'A fazer',
+      { prazo: 2, categoria: 'Reunião e rotina', criada: 2 })
+  ];
+
+  // Tarefas ligadas aos projetos de exemplo (entram no bloco 5)
+  const doProjeto = {
+    'PP-2026-001': [
+      t('Pesar o protótipo por eixo com os tanques cheios', 'André', 'A fazer', { prazo: 8, categoria: 'P&D e testes', criada: 3 })
+    ],
+    'PP-2026-002': [
+      t('Repetir o ensaio de 5.000 ciclos com a bucha de nylon', 'Marcos', 'Aguardando terceiros',
+        { prazo: 5, categoria: 'P&D e testes', prioridade: 'laranja', aguardando: 'Fornecedor: buchas de nylon da amostra 2', criada: 7, mexida: 4 })
+    ],
+    'PP-2026-003': [
+      t('Pedir ao Pós-Vendas a lista de carros com infiltração no passa-fio', 'André', 'Feito', { prazo: -5, categoria: 'Qualidade e reclamação', criada: 12, feita: 5 })
+    ],
+    'PP-2026-005': [
+      t('Conferir a carga do circuito da garagem do 8.5', 'André', 'Em andamento', { prazo: 1, categoria: 'Pedido especial', prioridade: 'vermelha', criada: 2, mexida: 0 })
+    ]
+  };
+  (projetos || []).forEach(p => {
+    if (!p.exemplo) return;
+    // Ações antigas do exemplo: ganham data de atualização para o alerta de "parada" funcionar
+    p.b5_plano.forEach(a => {
+      completarTarefa(a);
+      if (vazio(a.atualizadaEm)) a.atualizadaEm = atras(a.status === 'Feito' ? 30 : 4);
+      if (a.status === 'Feito' && vazio(a.feitaEm)) a.feitaEm = vazio(a.prazo) ? atras(30) : a.prazo + 'T17:00:00';
+    });
+    (doProjeto[p.numero] || []).forEach(x => p.b5_plano.push(x));
+  });
+  return rotina;
+}
+
+// Estado completo de exemplo: 5 projetos + tarefas
+function criarEstadoExemplo() {
+  const projetos = criarDadosExemplo().map(completarProjeto);
+  return { projetos, tarefas: criarTarefasExemplo(projetos) };
+}
