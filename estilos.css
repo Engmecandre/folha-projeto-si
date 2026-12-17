@@ -844,3 +844,8 @@ select.v-aguardando-terceiros { background: #fbd5bc !important; color: #7a2e00 !
 .dia-dica { display: flex; align-items: center; gap: 8px; }
 .lista-semana { list-style: none; padding: 0; display: grid; gap: 10px; font-size: 18px; }
 .lista-semana input { width: 22px; height: 22px; margin-right: 8px; vertical-align: middle; }
+
+/* ---------- Etapa 4: avisos (avisos.js) ---------- */
+.aba-contador { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 7px;
+  margin-left: 6px; border-radius: 999px; background: var(--vermelho); color: #fff; font-size: 15px; font-weight: 800; }
+.menu-sub { font-size: 19px; margin: 18px 0 6px; }

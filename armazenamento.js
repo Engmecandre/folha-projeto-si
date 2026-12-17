@@ -382,7 +382,9 @@ async function abrirMenuUsuario() {
          <option value="">(ninguém definido)</option>
          ${nomes.map(n => `<option ${n === g ? 'selected' : ''}>${esc(n)}</option>`).join('')}
        </select></label>
-     <p class="sub">É quem recebe os pedidos especiais para analisar e quem é avisado quando uma tarefa fica parada. Se a pessoa mudar de função, troque aqui.</p>`,
+     <p class="sub">É quem recebe os pedidos especiais para analisar e quem é avisado quando uma tarefa fica parada. Se a pessoa mudar de função, troque aqui.</p>
+     <h3 class="menu-sub">Avisos</h3>
+     ${typeof situacaoAvisosHTML === 'function' ? situacaoAvisosHTML() : ''}`,
     `${ed ? '<button class="botao" data-acao="salvar-gestor">Salvar</button>' : ''}
      <button class="botao-sec" data-acao="${modoServidor() ? 'sair' : 'trocar-nome'}">${modoServidor() ? 'Sair' : 'Trocar de nome'}</button>`);
 }

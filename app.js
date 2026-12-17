@@ -193,6 +193,7 @@ function rotear() {
 
 function marcarAba(nome) {
   $$('.abas a').forEach(a => a.classList.toggle('ativa', a.dataset.aba === nome));
+  if (typeof atualizarContador === 'function') atualizarContador();
 }
 
 // =====================================================================
@@ -1405,5 +1406,6 @@ async function iniciar() {
   window.addEventListener('hashchange', rotear);
   rotear();
   if (!modoServidor() && !arm.usuario) pedirNomeLocal();
+  iniciarAvisos();   // avisos.js
 }
 iniciar();
