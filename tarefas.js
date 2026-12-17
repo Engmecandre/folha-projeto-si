@@ -64,6 +64,7 @@ function tarefaVazia() {
     dependeDe: '', cancelada: '', canceladaEm: '',
     numeroSerie: '',   // número de série do veículo (prontuário), quando a tarefa for de um carro
     urgente: false, natureza: '', triagem: {},   // colaborar.js
+    semana: '',        // "2026-W51" quando escolhida como uma das 3 da semana (meudia.js)
     criadaEm: agora, atualizadaEm: agora, feitaEm: '', historico: []
   };
 }
@@ -514,6 +515,7 @@ function abrirTarefa(id, focoId) {
 function fecharTarefa() {
   tarefaAberta = null;
   if (document.body.dataset.tela === 'tarefas') { renderQuadroTarefas(); renderEntrada(); }
+  else if (document.body.dataset.tela === 'meudia') renderMeuDia();
   else if (projetoAberto && proj(projetoAberto)) renderFolha(proj(projetoAberto));
 }
 

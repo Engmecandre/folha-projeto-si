@@ -169,6 +169,7 @@ function rotear() {
   }
   if (tela === 'comercial') { renderComercial(); marcarAba('comercial'); return; }
   if (perfil === 'Comercial' && tela !== 'mural') { location.replace('#/comercial'); return; }
+  if (tela === '' || tela === 'meudia') { renderMeuDia(); marcarAba('meudia'); return; }
   if (tela === 'temas') { renderTemas(); marcarAba('temas'); return; }
   if (tela === 'painel') { renderPainel(); marcarAba('painel'); return; }
   if (tela === 'revisao') { renderRevisao(); marcarAba('tarefas'); return; }
