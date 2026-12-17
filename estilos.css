@@ -819,3 +819,28 @@ select.v-aguardando-terceiros { background: #fbd5bc !important; color: #7a2e00 !
 .triagem-conclusao { font-size: 17px; margin: 6px 0 10px; display: flex; align-items: center; gap: 8px; }
 .triagem-projeto { color: var(--laranja-escuro, #9a440c); }
 .triagem-tarefa { color: var(--azul); }
+
+/* ---------- Etapa 3: Meu dia (meudia.js) ---------- */
+.meu-dia h1 { margin-bottom: 4px; }
+.dia-bloco { background: #fff; border: 2px solid var(--borda); border-radius: 14px; padding: 18px 20px; margin: 0 0 20px; }
+.dia-bloco h2 { font-size: 24px; display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.dia-bloco h3 { font-size: 19px; margin: 16px 0 8px; }
+.dia-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.dia-item { border: 2px solid var(--borda); border-left-width: 8px; border-radius: 10px; padding: 14px 16px; background: #fbfcfe; }
+.dia-item.motivo-urgente, .dia-item.motivo-atrasada { border-left-color: var(--vermelho); }
+.dia-item.motivo-parada, .dia-item.motivo-cobrar { border-left-color: var(--laranja); }
+.dia-item.motivo-semana, .dia-item.motivo-principal { border-left-color: var(--azul); }
+.dia-topo { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dia-motivo { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 16px; color: var(--texto-2); }
+.dia-titulo { display: block; text-align: left; background: none; border: 0; padding: 6px 0; font-size: 21px; font-weight: 700; color: var(--azul); cursor: pointer; }
+.dia-titulo:hover { text-decoration: underline; }
+.dia-info { font-size: 16px; color: var(--texto-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dia-botoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.dia-botoes .botao-sec { font-size: 17px; padding: 10px 14px; }
+.dia-form:not(:empty) { margin-top: 12px; }
+.dia-vazio { font-size: 19px; display: flex; align-items: center; gap: 8px; color: var(--azul); }
+.dia-semana { font-size: 18px; display: grid; gap: 6px; margin: 0 0 14px; }
+.dia-gestor { border-color: var(--azul); }
+.dia-dica { display: flex; align-items: center; gap: 8px; }
+.lista-semana { list-style: none; padding: 0; display: grid; gap: 10px; font-size: 18px; }
+.lista-semana input { width: 22px; height: 22px; margin-right: 8px; vertical-align: middle; }
