@@ -24,8 +24,8 @@ const PRAZO_PADRAO = 7;        // prazo sugerido para tarefa nova (dias)
 const ROTINA = 'rotina';
 const CHAVE_ULTIMOS = 'folhaSI.tarefaUltimos';
 const CHAVE_FILTRO_QUEM = 'folhaSI.filtroQuem';
-// Nomes de exemplo com uma letra trocada por número (o repositório é público durante o desenvolvimento)
-const PESSOAS_PADRAO = ['Andr3', 'Marc0s', 'Gust4vo', '4rthur'];
+// Pessoas da Engenharia de Produto (sugestões do campo Quem)
+const PESSOAS_PADRAO = ['André', 'Marcos', 'Gustavo', 'Arthur'];
 
 // Botões de filtro rápido: [chave, texto, ajuda]
 const FILTROS_RAPIDOS = [
@@ -97,7 +97,7 @@ function acharTarefa(id) {
   return null;
 }
 
-// "Raf4el / Di3go" = duas pessoas: a tarefa aparece no filtro de cada uma
+// "Rafael / Diego" = duas pessoas: a tarefa aparece no filtro de cada uma
 function nomesDe(quem) { return String(quem || '').split(/\s*[\/,;]\s*|\s+e\s+/).map(x => x.trim()).filter(x => x && x !== 'Todos'); }
 function pessoasConhecidas() {
   const s = new Set(PESSOAS_PADRAO);

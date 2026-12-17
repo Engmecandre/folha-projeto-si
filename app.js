@@ -1378,6 +1378,7 @@ $('#arquivo-copia').addEventListener('change', ev => {
       temas: dados.temas, ciclos: dados.ciclos, cicloAtual: dados.cicloAtual, planoImportado: true,
       entrada: dados.entrada, algumDia: dados.algumDia, indicadores: dados.indicadores, revisoes: dados.revisoes });
     completarConfig(copiaLida);
+    corrigirNomes(copiaLida);
     if (dados.config && typeof dados.config.gestorSetor === 'string') copiaLida.config.gestorSetor = dados.config.gestorSetor;
     const quando = dados.salvoEm ? ` salva em ${esc(fmtDataHora(dados.salvoEm))}` : '';
     abrirModal('Abrir cópia',
