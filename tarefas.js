@@ -29,6 +29,7 @@ const PESSOAS_PADRAO = ['Andr3', 'Marc0s', 'Gust4vo', '4rthur'];
 
 // Botões de filtro rápido: [chave, texto, ajuda]
 const FILTROS_RAPIDOS = [
+  ['urgentes', 'Urgentes', 'tfUrgentes'],
   ['atrasadas', 'Atrasadas', 'tfAtrasadas'],
   ['semana', 'Vencem esta semana', 'tfSemana'],
   ['prioritarias', 'Prioritárias', 'tfPrioritarias'],
@@ -62,6 +63,7 @@ function tarefaVazia() {
     categoria: '', prioridade: '', tema: '', origem: '', aguardando: '', obs: '',
     dependeDe: '', cancelada: '', canceladaEm: '',
     numeroSerie: '',   // número de série do veículo (prontuário), quando a tarefa for de um carro
+    urgente: false, natureza: '', triagem: {},   // colaborar.js
     criadaEm: agora, atualizadaEm: agora, feitaEm: '', historico: []
   };
 }
@@ -73,6 +75,7 @@ function completarTarefa(t) {
   m.criadaEm = ''; m.atualizadaEm = '';   // não inventa datas para ação antiga
   for (const k of Object.keys(m)) if (t[k] === undefined || t[k] === null) t[k] = m[k];
   if (!Array.isArray(t.historico)) t.historico = [];
+  if (typeof t.triagem !== 'object' || Array.isArray(t.triagem)) t.triagem = {};
   if (!STATUS_TAREFA.includes(t.status)) t.status = 'A fazer';
   if (vazio(t.id)) t.id = novoIdTarefa();
   return t;
@@ -235,6 +238,7 @@ function passaFiltroTarefa({ t, p }) {
   if (f.projeto === ROTINA && p) return false;
   if (f.projeto && f.projeto !== ROTINA && (!p || p.id !== f.projeto)) return false;
   if (f.tema) { const tm = temaDaTarefa(t, p); if (!tm || tm.id !== f.tema) return false; }
+  if (r.urgentes && !ehUrgente(t)) return false;
   if (r.atrasadas && !estaAtrasada(t)) return false;
   if (r.semana && (t.status === 'Feito' || vazio(t.prazo) || t.prazo < hojeISO() || t.prazo > fimDaSemana())) return false;
   if (r.prioritarias && !['vermelha', 'laranja'].includes(prioridadeDe(t, p).cor)) return false;
@@ -251,10 +255,15 @@ function passaFiltroTarefa({ t, p }) {
   return true;
 }
 
-// Ordem nas colunas: 1º cor (vermelho, laranja, azul, amarelo, sem cor) · 2º atrasadas · 3º prazo mais perto · 4º nota maior
+// Ordem nas colunas: 1º urgentes · 2º cor (vermelho, laranja, azul, amarelo, sem cor)
+// · 3º impacto (Segurança > Qualidade > Entrega > Custo) · 4º atrasadas · 5º prazo mais perto · 6º nota maior
 function ordenarTarefas(a, b) {
+  const ua = ehUrgente(a.t) ? 0 : 1, ub = ehUrgente(b.t) ? 0 : 1;
+  if (ua !== ub) return ua - ub;
   const pa = prioridadeDe(a.t, a.p), pb = prioridadeDe(b.t, b.p);
   if (pa.cor !== pb.cor) return ORDEM_COR[pa.cor] - ORDEM_COR[pb.cor];
+  const na = ORDEM_NATUREZA[a.t.natureza || ''] ?? 4, nb = ORDEM_NATUREZA[b.t.natureza || ''] ?? 4;
+  if (na !== nb) return na - nb;
   const va = estaAtrasada(a.t) ? 0 : 1, vb = estaAtrasada(b.t) ? 0 : 1;
   if (va !== vb) return va - vb;
   const xa = a.t.prazo || '9999', xb = b.t.prazo || '9999';
@@ -298,6 +307,10 @@ function renderQuadroTarefas() {
     h += colunaTarefaHTML('Feito', col, `Feito · ${nomeMes(m)}`, i === 0 ? 'mes-atual' : 'mes-anterior');
   });
   $('#quadro-tarefas').innerHTML = h;
+  // Faixa das urgentes, logo acima do quadro
+  let faixa = $('#faixa-urgente');
+  if (!faixa) { faixa = document.createElement('div'); faixa.id = 'faixa-urgente'; $('#quadro-tarefas').before(faixa); }
+  faixa.innerHTML = faixaUrgenteHTML();
   if ($('#faixa-revisao')) $('#faixa-revisao').innerHTML = faixaRevisaoHTML();
 
   const abertas = todas.filter(x => x.t.status !== 'Feito' && !estaBloqueada(x.t));
@@ -324,6 +337,7 @@ function cartaoTarefaHTML({ t, p }) {
     <article class="cartao-tarefa ${pr.cor ? 'pri-' + pr.cor : ''} ${t.status === 'Feito' ? 'feita' : ''}" data-tid="${t.id}"
              draggable="${podeEditar()}" tabindex="0" aria-label="Tarefa: ${esc(t.oQueFazer || 'sem título')}. ${esc(t.status)}. ${esc(NOME_COR[pr.cor])}. Abrir detalhes">
       <div class="cartao-topo">
+        ${selosColaborarHTML(t)}
         ${pr.cor ? `<span class="selo selo-pri pri-${pr.cor}" title="${esc(textoPrioridade(pr))}">${esc(NOME_COR[pr.cor])}${pr.origem === 'manual' ? ' ✋' : ''}</span>` : ''}
         ${tm ? `<span class="selo selo-tema" title="Tema de qualidade${nota !== null ? ' · nota ' + nota : ''}">${esc(tm.nome)}${nota !== null ? ' · ' + nota : ''}</span>` : ''}
         ${p ? `<span class="selo selo-projeto" title="${esc(nomeProjetoCurto(p))}">${esc(p.numero)}</span>` : (tm ? '' : '<span class="selo selo-rotina">Rotina/Suporte</span>')}
@@ -454,6 +468,7 @@ function abrirTarefa(id, focoId) {
       <div class="status-botoes" role="group" aria-label="Status da tarefa">
         ${STATUS_TAREFA.map(s => `<button type="button" class="status-botao st-${classeDe(s)} ${t.status === s ? 'ativo' : ''}" data-acao="t-status" data-status="${s}" aria-pressed="${t.status === s}" ${dis}>${t.status === s ? icone('check') : ''} ${s}</button>`).join('')}
       </div>
+      ${anotarHTML(t)}
       <label class="campo" data-ajuda="tTitulo"><span class="rotulo">O que fazer</span>
         <textarea id="tp-oQueFazer" data-t="oQueFazer" rows="2" ${dis}>${esc(t.oQueFazer)}</textarea></label>
       <div class="grade-2">
@@ -469,7 +484,9 @@ function abrirTarefa(id, focoId) {
         <label class="campo" data-ajuda="tPrioridade"><span class="rotulo">Cor (prioridade)</span>
           <select id="tp-prioridade" data-t="prioridade" ${dis}>${PRIORIDADES.map(([v, txt]) => `<option value="${v}" ${t.prioridade === v ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></label>
       </div>
+      ${pessoaBotoesHTML(t)}
       <p class="painel-prioridade" id="tp-prioridade-txt">${seloCor(pr.cor)} ${esc(textoPrioridade(pr))}</p>
+      ${urgenciaHTML(t)}
       <label class="campo" data-ajuda="tProjeto"><span class="rotulo">Projeto</span>
         <select id="tp-projeto" ${dis}>
           <option value="${ROTINA}" ${projSel === ROTINA ? 'selected' : ''}>Rotina/Suporte</option>
@@ -477,13 +494,14 @@ function abrirTarefa(id, focoId) {
         </select></label>
       ${p ? `<p class="painel-link"><a href="#/projeto/${p.id}" data-acao="t-abrir-folha" data-id="${p.id}">${icone('seta')} Abrir a folha do projeto (esta tarefa está no bloco 5)</a></p>` : ''}
       ${painelGtdHTML(t, p)}
+      ${triagemHTML(t, p)}
       <label class="campo" data-ajuda="tAguardando"><span class="rotulo">Aguardando quem ou o quê?</span>
         <input id="tp-aguardando" data-t="aguardando" type="text" value="${esc(t.aguardando)}" placeholder="Ex.: Fornecedor da borracha: amostra" ${dis}></label>
       <label class="campo" data-ajuda="tObs"><span class="rotulo">Observações</span>
         <textarea id="tp-obs" data-t="obs" rows="3" placeholder="Detalhes, link da pasta ou da foto" ${dis}>${esc(t.obs)}</textarea></label>
       <datalist id="lista-pessoas-painel">${pessoasConhecidas().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
       <details class="painel-historico" data-ajuda="tHistorico"><summary>Histórico da tarefa${t.criadaEm ? ` · criada em ${esc(fmtDataHora(t.criadaEm))}` : ''}</summary>
-        ${t.historico.length ? `<ul>${t.historico.map(hh => `<li><span>${esc(fmtDataHora(hh.quando))}</span> ${esc(hh.quem)} · ${esc(hh.oQue)}</li>`).join('')}</ul>` : '<p>Sem registros.</p>'}
+        ${t.historico.length ? `<ul>${t.historico.map(hh => `<li class="${hh.nota ? 'hist-nota' : ''}"><span>${esc(fmtDataHora(hh.quando))}</span> ${esc(hh.quem)} · ${hh.nota ? '<strong>Anotou:</strong> ' : ''}${esc(hh.oQue)}</li>`).join('')}</ul>` : '<p>Sem registros.</p>'}
       </details>
     </div>
     ${parecidasHTML(parecidas, ehPedidoEspecial(t, p) ? 'Pedidos parecidos já concluídos' : 'Parecidas já concluídas')}
@@ -546,7 +564,7 @@ document.addEventListener('change', ev => {
   if (el.dataset.t) {
     const a = acharTarefa(tarefaAberta);
     if (!a) return;
-    const nomes = { oQueFazer: 'o texto', quem: 'quem', prazo: 'o prazo', categoria: 'a categoria', prioridade: 'a cor', tema: 'o tema', dependeDe: 'a tarefa anterior', aguardando: 'de quem depende', obs: 'as observações' };
+    const nomes = { oQueFazer: 'o texto', quem: 'quem', prazo: 'o prazo', categoria: 'a categoria', prioridade: 'a cor', tema: 'o tema', dependeDe: 'a tarefa anterior', aguardando: 'de quem depende', obs: 'as observações', natureza: 'o impacto principal' };
     if (['tema', 'prioridade', 'categoria'].includes(el.dataset.t) && $('#tp-prioridade-txt')) {
       const pr = prioridadeDe(a.t, a.p);
       $('#tp-prioridade-txt').innerHTML = `${seloCor(pr.cor)} ${esc(textoPrioridade(pr))}`;
@@ -556,7 +574,7 @@ document.addEventListener('change', ev => {
       salvar(); abrirTarefa(a.t.id, 'tp-dependeDe');
       return;
     }
-    registrarTarefa(a.t, `Alterou ${nomes[el.dataset.t] || el.dataset.t}${['quem', 'prazo', 'categoria', 'prioridade', 'tema'].includes(el.dataset.t) && el.value ? ': ' + (el.dataset.t === 'prazo' ? fmtData(el.value) : el.dataset.t === 'tema' ? (temaPorId(el.value) || {}).nome : el.value) : ''}`);
+    registrarTarefa(a.t, `Alterou ${nomes[el.dataset.t] || el.dataset.t}${['quem', 'prazo', 'categoria', 'prioridade', 'tema', 'natureza'].includes(el.dataset.t) && el.value ? ': ' + (el.dataset.t === 'prazo' ? fmtData(el.value) : el.dataset.t === 'tema' ? (temaPorId(el.value) || {}).nome : el.value) : ''}`);
     salvar();
   }
 });

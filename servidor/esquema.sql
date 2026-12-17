@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS historico (
   quem         TEXT NOT NULL,
   quando       TEXT NOT NULL,            -- data e hora ISO 8601 (UTC)
   o_que        TEXT NOT NULL,
+  nota         INTEGER NOT NULL DEFAULT 0, -- 1 = anotação escrita pela pessoa; 0 = registro automático
   UNIQUE (entidade, entidade_id, quando, o_que)
 );
 CREATE INDEX IF NOT EXISTS historico_entidade ON historico(entidade, entidade_id);
@@ -98,6 +99,8 @@ SELECT
   json_extract(r.dados, '$.origem')         AS origem,
   json_extract(r.dados, '$.aguardando')     AS aguardando,
   json_extract(r.dados, '$.numeroSerie')    AS numero_serie,
+  json_extract(r.dados, '$.urgente')        AS urgente,
+  json_extract(r.dados, '$.natureza')       AS natureza,
   json_extract(r.dados, '$.criadaEm')       AS criada_em,
   json_extract(r.dados, '$.atualizadaEm')   AS atualizada_em,
   json_extract(r.dados, '$.feitaEm')        AS feita_em,
@@ -117,6 +120,8 @@ SELECT
   json_extract(j.value, '$.origem'),
   json_extract(j.value, '$.aguardando'),
   COALESCE(json_extract(j.value, '$.numeroSerie'), json_extract(r.dados, '$.numeroSerie')),
+  json_extract(j.value, '$.urgente'),
+  json_extract(j.value, '$.natureza'),
   json_extract(j.value, '$.criadaEm'),
   json_extract(j.value, '$.atualizadaEm'),
   json_extract(j.value, '$.feitaEm'),

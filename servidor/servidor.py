@@ -55,6 +55,11 @@ def abrir_banco(caminho):
     con.row_factory = sqlite3.Row
     with open(ESQUEMA, encoding='utf-8') as f:
         con.executescript(f.read())
+    # Bancos criados antes da etapa 2 não têm a coluna "nota" no histórico
+    colunas = [x[1] for x in con.execute('PRAGMA table_info(historico)')]
+    if 'nota' not in colunas:
+        con.execute('ALTER TABLE historico ADD COLUMN nota INTEGER NOT NULL DEFAULT 0')
+        con.commit()
     return con
 
 
@@ -85,9 +90,10 @@ def guardar_historico(con, tipo, id_, dados):
     def linhas(entidade, ent_id, proj_id, lista):
         for h in lista if isinstance(lista, list) else []:
             if isinstance(h, dict) and h.get('quando') and h.get('oQue'):
-                con.execute('INSERT OR IGNORE INTO historico (entidade, entidade_id, projeto_id, quem, quando, o_que) '
-                            'VALUES (?, ?, ?, ?, ?, ?)',
-                            (entidade, ent_id, proj_id, str(h.get('quem') or ''), str(h['quando']), str(h['oQue'])))
+                con.execute('INSERT OR IGNORE INTO historico (entidade, entidade_id, projeto_id, quem, quando, o_que, nota) '
+                            'VALUES (?, ?, ?, ?, ?, ?, ?)',
+                            (entidade, ent_id, proj_id, str(h.get('quem') or ''), str(h['quando']), str(h['oQue']),
+                             1 if h.get('nota') else 0))
     if tipo == 'tarefa':
         linhas('tarefa', id_, None, dados.get('historico'))
     elif tipo == 'projeto':
