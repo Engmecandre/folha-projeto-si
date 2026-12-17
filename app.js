@@ -1351,7 +1351,8 @@ function salvarCopia() {
   const dia = [hoje.getFullYear(), String(hoje.getMonth() + 1).padStart(2, '0'), String(hoje.getDate()).padStart(2, '0')].join('-');
   const copia = { app: 'folha-projeto-si', versao: 3, salvoEm: hoje.toISOString(), projetos: estado.projetos, tarefas: estado.tarefas,
     temas: estado.temas, ciclos: estado.ciclos, cicloAtual: estado.cicloAtual, planoImportado: !!estado.planoImportado,
-    entrada: estado.entrada, algumDia: estado.algumDia, indicadores: estado.indicadores, revisoes: estado.revisoes, config: estado.config };
+    entrada: estado.entrada, algumDia: estado.algumDia, indicadores: estado.indicadores, revisoes: estado.revisoes, config: estado.config,
+    amostragemPeriodos: estado.amostragemPeriodos, amostras: estado.amostras };
   const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
@@ -1383,6 +1384,8 @@ $('#arquivo-copia').addEventListener('change', ev => {
       entrada: dados.entrada, algumDia: dados.algumDia, indicadores: dados.indicadores, revisoes: dados.revisoes });
     completarConfig(copiaLida);
     corrigirNomes(copiaLida);
+    if (Array.isArray(dados.amostragemPeriodos)) copiaLida.amostragemPeriodos = dados.amostragemPeriodos;
+    if (Array.isArray(dados.amostras)) copiaLida.amostras = dados.amostras;
     if (dados.config && typeof dados.config.gestorSetor === 'string') copiaLida.config.gestorSetor = dados.config.gestorSetor;
     const quando = dados.salvoEm ? ` salva em ${esc(fmtDataHora(dados.salvoEm))}` : '';
     abrirModal('Abrir cópia',
@@ -1409,5 +1412,6 @@ async function iniciar() {
   rotear();
   if (!modoServidor() && !arm.usuario) pedirNomeLocal();
   iniciarAvisos();   // avisos.js
+  iniciarAmostragem();   // indicadores.js
 }
 iniciar();

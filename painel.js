@@ -123,6 +123,8 @@ function renderPainel() {
       </div>
 
       <div class="painel-grade">
+        ${blocoFluxoHTML(m)}
+        ${blocoAmostragemHTML()}
         ${bloco('Tarefas feitas x Priorização', `
           <p class="painel-frase"><strong>${pctPrior}%</strong> das tarefas entregues em ${nomeMes(m)} foram de temas vermelhos ou laranjas.</p>
           ${totalMes ? `<div class="barra-empilhada" role="img" aria-label="Tarefas entregues por cor: ${CORES_PAINEL.map(c => `${NOME_COR[c]} ${d.porCor[c]}`).join(', ')}">

@@ -13,7 +13,8 @@ const CHAVE_USUARIO = 'folhaSI.usuario';
 const INTERVALO_BUSCA = 15000;     // ms entre buscas das alterações dos colegas
 const ESPERA_REENVIO = 10000;      // ms antes de tentar de novo quando o servidor não responde
 // Partes do estado gravadas inteiras (uma linha cada no banco)
-const COLECOES = ['temas', 'ciclos', 'cicloAtual', 'planoImportado', 'entrada', 'algumDia', 'indicadores', 'revisoes', 'config'];
+const COLECOES = ['temas', 'ciclos', 'cicloAtual', 'planoImportado', 'entrada', 'algumDia', 'indicadores', 'revisoes', 'config',
+  'amostragemPeriodos', 'amostras'];
 
 const arm = {
   modo: 'navegador',  // 'navegador' | 'servidor'
@@ -87,6 +88,8 @@ function gestorDoSetor() { return (estado && estado.config && estado.config.gest
 function completarConfig(e) {
   if (!e.config || typeof e.config !== 'object' || Array.isArray(e.config)) e.config = {};
   if (typeof e.config.gestorSetor !== 'string') e.config.gestorSetor = '';
+  if (!Array.isArray(e.amostragemPeriodos)) e.amostragemPeriodos = [];   // indicadores.js
+  if (!Array.isArray(e.amostras)) e.amostras = [];
   return e;
 }
 
