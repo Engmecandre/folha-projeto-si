@@ -868,3 +868,15 @@ strong.dec-viavel { color: #1e7a3c; } strong.dec-ressalva { color: var(--laranja
 .tabela-pedidos th, .tabela-pedidos td { text-align: left; padding: 10px; border-bottom: 1px solid var(--borda); vertical-align: top; }
 .tabela-pedidos small { color: var(--texto-2); font-size: 15px; }
 .com-sub { font-size: 24px; margin: 8px 0 12px; }
+
+/* ---------- Etapa 6: indicadores e amostragem (indicadores.js) ---------- */
+.painel-numeros-mini { margin: 8px 0 0; }
+.painel-sub { font-size: 18px; margin: 14px 0 6px; }
+.amostra-pergunta {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; width: min(760px, calc(100% - 24px));
+  background: #fff; border: 3px solid var(--laranja); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 16px 18px;
+}
+.amostra-titulo { font-size: 20px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+.amostra-botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.amostra-botoes .botao-sec { font-size: 18px; padding: 12px 16px; }
+.amostra-fechar { margin-top: 8px; }
