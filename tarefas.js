@@ -61,6 +61,7 @@ function tarefaVazia() {
     id: novoIdTarefa(), oQueFazer: '', quem: '', prazo: '', status: 'A fazer',
     categoria: '', prioridade: '', tema: '', origem: '', aguardando: '', obs: '',
     dependeDe: '', cancelada: '', canceladaEm: '',
+    numeroSerie: '',   // número de série do veículo (prontuário), quando a tarefa for de um carro
     criadaEm: agora, atualizadaEm: agora, feitaEm: '', historico: []
   };
 }
@@ -115,7 +116,7 @@ function lerUltimos() {
 function gravarUltimos(u) { try { localStorage.setItem(CHAVE_ULTIMOS, JSON.stringify(u)); } catch (e) { /* ignora */ } }
 
 function registrarTarefa(t, oQue) {
-  t.historico.unshift({ quem: perfil, quando: new Date().toISOString(), oQue });
+  t.historico.unshift({ quem: quemSou(), quando: new Date().toISOString(), oQue });
   if (t.historico.length > 50) t.historico.length = 50;
 }
 function tocar(t) { t.atualizadaEm = new Date().toISOString(); }

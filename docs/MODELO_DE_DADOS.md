@@ -1,0 +1,93 @@
+# Modelo de dados do sistema da Engenharia de Produto
+
+Este documento é para o técnico de TI. Ele explica como o aplicativo guarda os dados e como ligar
+o aplicativo ao banco SQLite da empresa.
+
+O banco completo está em [`servidor/esquema.sql`](../servidor/esquema.sql). O servidor do piloto,
+em [`servidor/servidor.py`](../servidor/servidor.py), usa só a biblioteca padrão do Python 3.
+
+## A ideia em uma frase
+
+O aplicativo trabalha com objetos JSON (projeto, tarefa, coleções). O banco guarda **um registro
+por objeto**, com número de versão, e oferece **visões em colunas** (`v_tarefas`, `v_projetos`)
+para a TI ler e integrar com os outros setores.
+
+## Tabelas
+
+| Tabela | Para que serve |
+| --- | --- |
+| `usuarios` | Quem entra no aplicativo: nome, perfil (Engenharia, Aprovador, Comercial) e senha com hash PBKDF2 |
+| `sessoes` | Login aberto; o navegador guarda só o token num cookie HttpOnly |
+| `registros` | Um registro por projeto, por tarefa de rotina e por coleção. Guarda o JSON inteiro, a versão e quem alterou |
+| `contador` | Número global `seq`, que sobe a cada gravação |
+| `historico` | Histórico de tarefas e projetos, **só de inclusão**. Base das ocorrências do prontuário do veículo |
+
+### Chaves de `registros`
+
+| Chave | O que é |
+| --- | --- |
+| `projeto:<id>` | Folha A3 inteira. As tarefas do projeto ficam em `dados.b5_plano` |
+| `tarefa:<id>` | Tarefa de rotina ou suporte (sem projeto) |
+| `colecao:temas` | Temas de prioridade do Plano de Excelência e suas notas |
+| `colecao:config` | Configurações do setor, por exemplo `gestorSetor` |
+| `colecao:entrada`, `colecao:algumDia` | Caixa de entrada e ideias do GTD |
+| `colecao:ciclos`, `colecao:cicloAtual`, `colecao:indicadores`, `colecao:revisoes`, `colecao:planoImportado` | Demais partes do estado |
+
+## Visões para leitura (não gravar nelas)
+
+| Visão | Colunas principais |
+| --- | --- |
+| `v_tarefas` | id, projeto_id, o_que_fazer, responsavel, status, prazo, categoria, tema, origem, aguardando, numero_serie, criada_em, atualizada_em, feita_em, cancelada_em |
+| `v_projetos` | id, numero, nome, tipo, origem, responsavel, tema, etapa_atual, inicio, prazo, numero_serie |
+| `v_config` | chave, valor (ex.: `gestorSetor`) |
+
+`v_tarefas` junta as tarefas de rotina e as tarefas do bloco 5 de cada projeto.
+
+## Como o aplicativo conversa com o servidor
+
+Todas as rotas ficam em `/api/` e respondem JSON. O aplicativo descobre sozinho se há servidor:
+se `GET /api/eu` responde com `"servidor": "folha-projeto-si"`, ele entra no modo servidor;
+se não, trabalha só no navegador (demonstração).
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /api/eu` | 200 com `{usuario: {nome, perfil}}` ou 401 se ninguém entrou |
+| `POST /api/entrar` | `{nome, senha}` abre a sessão (cookie `si_sessao`, 30 dias) |
+| `POST /api/sair` | Fecha a sessão |
+| `GET /api/usuarios` | Lista nomes e perfis ativos (para escolher o Gestor do setor) |
+| `GET /api/dados` | Todos os registros: `{seq, registros: [{chave, versao, dados}]}` |
+| `GET /api/mudancas?desde=N` | O que mudou depois de `seq` N, inclusive exclusões (`dados: null`) |
+| `POST /api/salvar` | `{mudancas: [{chave, versaoBase, dados}]}`; `dados: null` exclui |
+
+### Regra para uma pessoa não apagar a alteração da outra
+
+1. O aplicativo manda a versão que leu (`versaoBase`).
+2. Se a versão no banco for a mesma, grava e devolve a versão nova.
+3. Se outra pessoa gravou antes, devolve `conflito: true` com a versão do banco. O aplicativo
+   fica com a versão do banco e avisa a pessoa. Em listas com `id` (caixa de entrada, por
+   exemplo), o aplicativo junta os itens das duas pessoas.
+4. A cada 15 segundos, o aplicativo pede `/api/mudancas` para ver o que os colegas mudaram.
+
+O perfil Comercial não grava (403). Envio de outro site é recusado (cabeçalho `Origin`).
+
+## Pedido especial e prontuário do veículo (próximas etapas)
+
+Já previsto no modelo:
+
+- `numeroSerie` em tarefas e projetos, para ligar ao prontuário do veículo. As visões já têm a
+  coluna `numero_serie`.
+- `colecao:config.gestorSetor`: o papel que recebe a tarefa "Analisar pedido especial". É um papel,
+  não uma pessoa: se mudar de função, troca-se em um só lugar.
+- `historico`: cada linha tem quem, quando (data e hora) e o quê. Pode virar ocorrência do prontuário.
+
+O contrato do pedido especial (o que o sistema da TI envia e o que volta para o prontuário) será
+combinado na etapa 5.
+
+## Como migrar para o servidor da empresa
+
+Duas formas, escolha da TI:
+
+1. **Manter este esquema**: copiar `esquema.sql` para o banco da empresa e trocar o `servidor.py`
+   pelas rotas equivalentes do sistema da TI (mesmos caminhos e formatos acima). O aplicativo não muda.
+2. **Tabelas próprias da TI**: ler e gravar pelas mesmas rotas, convertendo para as tabelas da
+   empresa. O aplicativo também não muda, desde que as rotas e o JSON sejam os mesmos.

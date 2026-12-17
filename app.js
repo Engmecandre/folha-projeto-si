@@ -1,6 +1,6 @@
 // app.js — Telas e funcionamento do aplicativo Folha de Projeto de Produto SI.
 // Mural (Kanban), Folha do projeto, Visão Comercial, impressão A3,
-// salvamento automático no localStorage, balões de ajuda e perfis da demonstração.
+// salvamento automático (localStorage ou servidor, ver armazenamento.js), balões de ajuda e perfis.
 'use strict';
 
 const CHAVE_DADOS = 'folhaSI.v1';
@@ -31,11 +31,13 @@ function carregar() {
   } catch (e) { estado = null; }
   if (!estado || !Array.isArray(estado.projetos)) {
     estado = criarEstadoExemplo();
+    completarConfig(estado);
     gravar();
   } else {
     // Dados salvos por versões anteriores podem não ter campos novos: completa sem alterar o que já existe
     estado.projetos = estado.projetos.filter(p => p && typeof p === 'object').map(completarProjeto);
     completarTemas(estado);
+    completarConfig(estado);
     if (!Array.isArray(estado.tarefas)) {
       // Primeira vez com o Kanban de tarefas: traz as tarefas de exemplo (e as liga aos projetos de exemplo, se existirem)
       estado.tarefas = criarTarefasExemplo(estado.projetos);
@@ -100,6 +102,7 @@ function completarProjeto(p) {
 }
 
 function gravar() {
+  if (modoServidor()) { enviar(); return true; }
   try {
     localStorage.setItem(CHAVE_DADOS, JSON.stringify(estado));
     return true;
@@ -113,6 +116,8 @@ function salvar() {
   st.className = 'status-salvo salvando';
   clearTimeout(timerSalvar);
   timerSalvar = setTimeout(() => {
+    timerSalvar = null;
+    if (modoServidor()) { enviar(); return; }   // o envio atualiza o aviso "Salvo no servidor"
     const ok = gravar();
     const d = new Date();
     st.innerHTML = ok
@@ -126,10 +131,10 @@ function registrar(p, oQue) {
   const agora = new Date();
   const ult = p.historico[0];
   // Junta alterações repetidas do mesmo campo em poucos minutos
-  if (ult && ult.oQue === oQue && ult.quem === perfil && (agora - new Date(ult.quando)) < 10 * 60 * 1000) {
+  if (ult && ult.oQue === oQue && ult.quem === quemSou() && (agora - new Date(ult.quando)) < 10 * 60 * 1000) {
     ult.quando = agora.toISOString();
   } else {
-    p.historico.unshift({ quem: perfil, quando: agora.toISOString(), oQue });
+    p.historico.unshift({ quem: quemSou(), quando: agora.toISOString(), oQue });
     if (p.historico.length > 300) p.historico.length = 300;
   }
 }
@@ -1270,7 +1275,7 @@ document.addEventListener('click', ev => {
       const erro = $('#anexo-erro');
       if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
       if (!nome || !url) { erro.textContent = 'Preencha o nome e o link.'; erro.hidden = false; break; }
-      p.anexos.push({ bloco: Number(b.dataset.bloco), nome, url, adicionadoPor: perfil, data: hojeISO() });
+      p.anexos.push({ bloco: Number(b.dataset.bloco), nome, url, adicionadoPor: quemSou(), data: hojeISO() });
       registrar(p, `Anexou "${nome}" no bloco ${b.dataset.bloco}`);
       salvar(); fecharModal(); renderFolha(p);
       aviso('Link anexado.');
@@ -1301,7 +1306,9 @@ document.addEventListener('click', ev => {
         '<button class="botao botao-perigo" data-acao="confirmar-restaurar">Restaurar agora</button>');
       break;
     case 'confirmar-restaurar':
+      if (modoServidor()) break;   // nunca manda dados de exemplo para o banco da equipe
       estado = criarEstadoExemplo();
+      completarConfig(estado);
       filtrosTarefa.projeto = '';
       gravar(); fecharModal();
       aviso('Dados de exemplo restaurados.');
@@ -1340,7 +1347,7 @@ function salvarCopia() {
   const dia = [hoje.getFullYear(), String(hoje.getMonth() + 1).padStart(2, '0'), String(hoje.getDate()).padStart(2, '0')].join('-');
   const copia = { app: 'folha-projeto-si', versao: 3, salvoEm: hoje.toISOString(), projetos: estado.projetos, tarefas: estado.tarefas,
     temas: estado.temas, ciclos: estado.ciclos, cicloAtual: estado.cicloAtual, planoImportado: !!estado.planoImportado,
-    entrada: estado.entrada, algumDia: estado.algumDia, indicadores: estado.indicadores, revisoes: estado.revisoes };
+    entrada: estado.entrada, algumDia: estado.algumDia, indicadores: estado.indicadores, revisoes: estado.revisoes, config: estado.config };
   const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
@@ -1370,6 +1377,8 @@ $('#arquivo-copia').addEventListener('change', ev => {
     copiaLida = completarTemas({ projetos: projetos.map(completarProjeto), tarefas,
       temas: dados.temas, ciclos: dados.ciclos, cicloAtual: dados.cicloAtual, planoImportado: true,
       entrada: dados.entrada, algumDia: dados.algumDia, indicadores: dados.indicadores, revisoes: dados.revisoes });
+    completarConfig(copiaLida);
+    if (dados.config && typeof dados.config.gestorSetor === 'string') copiaLida.config.gestorSetor = dados.config.gestorSetor;
     const quando = dados.salvoEm ? ` salva em ${esc(fmtDataHora(dados.salvoEm))}` : '';
     abrirModal('Abrir cópia',
       `<p>A cópia${quando} tem <strong>${qtdProjetos(projetos.length)}</strong> e <strong>${qtdTarefas(contarTarefas(copiaLida))}</strong>.</p>
@@ -1382,13 +1391,17 @@ $('#arquivo-copia').addEventListener('change', ev => {
 // =====================================================================
 // Início
 // =====================================================================
-function iniciar() {
-  carregar();
+async function iniciar() {
+  await prepararArmazenamento();   // armazenamento.js: modo navegador ou servidor, login e dados
   const sel = $('#perfil');
   sel.innerHTML = PERFIS.map(x => `<option ${x === perfil ? 'selected' : ''}>${x}</option>`).join('');
-  $('#status-salvo').innerHTML = `${icone('check')} Salvo neste navegador`;
-  $('#status-salvo').className = 'status-salvo salvo';
+  if (!modoServidor()) {
+    $('#status-salvo').innerHTML = `${icone('check')} Salvo neste navegador`;
+    $('#status-salvo').className = 'status-salvo salvo';
+  }
+  renderUsuarioTopo();
   window.addEventListener('hashchange', rotear);
   rotear();
+  if (!modoServidor() && !arm.usuario) pedirNomeLocal();
 }
 iniciar();

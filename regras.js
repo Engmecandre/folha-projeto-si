@@ -56,6 +56,7 @@ function projetoVazio() {
   return {
     id: novoId(), numero: '', nome: '', tipo: '', origem: '', sigiloso: false,
     inicio: hojeISO(), prazo: '', metaTexto: '', responsavel: '', modelos: '', tema: '',
+    numeroSerie: '',   // número de série do veículo (prontuário), em pedido especial
     equipe: { estruturaEletrica: '', carroceriaComponentes: '', mobiliario: '', visual: '', processos: '' },
     etapaAtual: 0,
     etapas: ETAPAS.map((_, i) => ({ status: i === 0 ? 'Em andamento' : 'Não iniciada', data: '' })),
