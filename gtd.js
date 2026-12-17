@@ -215,6 +215,8 @@ function promoverAProjeto() {
   p.responsavel = nomesDe(a.t.quem)[0] || '';
   p.tema = a.t.tema || '';
   if (a.t.categoria === 'Pedido especial') p.tipo = 'Pedido especial';
+  if (a.t.numeroSerie) p.numeroSerie = a.t.numeroSerie;
+  if (a.t.pedidoEspecial && a.t.pedidoEspecial.texto && vazio(p.b1_porque)) p.b1_porque = `Pedido especial do cliente: ${a.t.pedidoEspecial.texto}`;
   registrar(p, 'Criou o projeto a partir de uma tarefa do Kanban');
   a.lista.splice(a.i, 1);
   p.b5_plano.push(a.t);

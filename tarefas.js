@@ -65,6 +65,7 @@ function tarefaVazia() {
     numeroSerie: '',   // número de série do veículo (prontuário), quando a tarefa for de um carro
     urgente: false, natureza: '', triagem: {},   // colaborar.js
     semana: '',        // "2026-W51" quando escolhida como uma das 3 da semana (meudia.js)
+    pedidoEspecial: null,   // dados vindos do sistema de pedidos e a resposta ao Comercial (pedidos.js)
     criadaEm: agora, atualizadaEm: agora, feitaEm: '', historico: []
   };
 }
@@ -470,6 +471,7 @@ function abrirTarefa(id, focoId) {
         ${STATUS_TAREFA.map(s => `<button type="button" class="status-botao st-${classeDe(s)} ${t.status === s ? 'ativo' : ''}" data-acao="t-status" data-status="${s}" aria-pressed="${t.status === s}" ${dis}>${t.status === s ? icone('check') : ''} ${s}</button>`).join('')}
       </div>
       ${anotarHTML(t)}
+      ${pedidoHTML(t)}
       <label class="campo" data-ajuda="tTitulo"><span class="rotulo">O que fazer</span>
         <textarea id="tp-oQueFazer" data-t="oQueFazer" rows="2" ${dis}>${esc(t.oQueFazer)}</textarea></label>
       <div class="grade-2">

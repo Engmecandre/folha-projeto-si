@@ -109,6 +109,46 @@ def guardar_historico(con, tipo, id_, dados):
                 linhas('tarefa', str(t['id']), id_, t.get('historico'))
 
 
+def somar_dias_uteis(d, n):
+    while n > 0:
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            n -= 1
+    return d
+
+
+def montar_tarefa_pedido(ped, gestor, quem):
+    """Mesma regra de pedidos.js (montarTarefaPedido): tarefa "Analisar pedido especial" para o Gestor do setor."""
+    texto = str(ped.get('pedido') or '').strip()
+    serie = str(ped.get('numeroSerie') or '').strip()
+    hoje = datetime.now().date()
+    prazo = somar_dias_uteis(hoje, 3).isoformat()
+    prev = str(ped.get('previsaoProducao') or '')
+    if prev and hoje.isoformat() < prev < prazo:
+        prazo = prev
+    opc = ped.get('opcionais') or []
+    if not isinstance(opc, list):
+        opc = [x.strip() for x in str(opc).replace(';', ',').replace('\n', ',').split(',') if x.strip()]
+    vendedor = str(ped.get('vendedor') or '').strip()
+    ts = agora()
+    return {
+        'id': 't' + format(int(time.time() * 1000), 'x') + secrets.token_hex(3),
+        'oQueFazer': f"Analisar pedido especial: {texto[:120]}" + (f" (série {serie})" if serie else ''),
+        'quem': gestor, 'prazo': prazo, 'status': 'A fazer', 'categoria': 'Pedido especial', 'prioridade': '', 'tema': '',
+        'origem': 'Comercial' + (f': {vendedor}' if vendedor else ''), 'aguardando': '', 'obs': '',
+        'dependeDe': '', 'cancelada': '', 'canceladaEm': '', 'numeroSerie': serie,
+        'urgente': False, 'natureza': '', 'triagem': {}, 'semana': '',
+        'pedidoEspecial': {
+            'idPedido': str(ped.get('idPedido') or '').strip(), 'modelo': str(ped.get('modelo') or '').strip(),
+            'opcionais': [str(x) for x in opc], 'texto': texto, 'cliente': str(ped.get('cliente') or '').strip(),
+            'vendedor': vendedor, 'registradoEm': str(ped.get('registradoEm') or ts), 'previsaoProducao': prev,
+            'decisao': '', 'resposta': '', 'decididoPor': '', 'decididoEm': ''},
+        'criadaEm': ts, 'atualizadaEm': ts, 'feitaEm': '',
+        'historico': [{'quem': quem, 'quando': ts, 'oQue': 'Pedido especial recebido do Comercial'
+                       + (f' (vendedor {vendedor})' if vendedor else '') + f"; tarefa criada para {gestor or 'o Gestor do setor (não definido)'}"}],
+    }
+
+
 # ---------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------
@@ -193,6 +233,11 @@ class Atendente(http.server.BaseHTTPRequestHandler):
 
     def _api_get(self, rota, consulta):
         u = self.usuario_logado()
+        if rota == 'pedidos-especiais' and (u or self.integracao_ok()):
+            serie = (consulta.get('numeroSerie') or [''])[0]
+            sql = 'SELECT * FROM v_pedidos_especiais' + (' WHERE numero_serie = ?' if serie else '') + ' ORDER BY registrado_em DESC'
+            lins = self.con.execute(sql, (serie,) if serie else ()).fetchall()
+            return self.responder(200, {'pedidos': [dict(x) for x in lins]})
         if rota == 'eu':
             if not u:
                 return self.responder(401, {'servidor': MARCA, 'erro': 'entre com seu nome e senha'})
@@ -241,8 +286,12 @@ class Atendente(http.server.BaseHTTPRequestHandler):
                                      (u['id'], self.token_atual()))
             return self.responder(200, {'ok': True}, {'Set-Cookie': self.cookie_sessao('', 0)})
         u = self.usuario_logado()
+        if not u and rota == 'pedido-especial' and self.integracao_ok():
+            return self.pedido_especial(corpo, 'Sistema de pedidos')
         if not u:
             return self.responder(401, {'servidor': MARCA, 'erro': 'sessão expirada'})
+        if rota == 'pedido-especial':
+            return self.pedido_especial(corpo, u['nome'])
         if rota == 'salvar':
             if u['perfil'] == 'Comercial':
                 return self.responder(403, {'erro': 'o perfil Comercial é somente leitura'})
@@ -250,6 +299,33 @@ class Atendente(http.server.BaseHTTPRequestHandler):
                 return self.responder(400, {'erro': 'envio inválido'})
             return self.salvar(u, corpo['mudancas'])
         return self.responder(404, {'erro': 'rota desconhecida'})
+
+    def integracao_ok(self):
+        """Sistema de pedidos da TI: cabeçalho Authorization: Bearer <SI_TOKEN_INTEGRACAO>."""
+        esperado = os.environ.get('SI_TOKEN_INTEGRACAO', '')
+        recebido = (self.headers.get('Authorization') or '').removeprefix('Bearer ').strip()
+        return bool(esperado) and hmac.compare_digest(recebido, esperado)
+
+    def pedido_especial(self, ped, quem):
+        if not isinstance(ped, dict) or not str(ped.get('pedido') or '').strip():
+            return self.responder(400, {'erro': 'falta o texto do pedido especial ("pedido")'})
+        with trava, self.con:
+            id_pedido = str(ped.get('idPedido') or '').strip()
+            if id_pedido:
+                ja = self.con.execute("SELECT id FROM registros WHERE tipo = 'tarefa' AND excluido = 0 "
+                                      "AND json_extract(dados, '$.pedidoEspecial.idPedido') = ?", (id_pedido,)).fetchone()
+                if ja:
+                    return self.responder(200, {'ok': True, 'repetido': True, 'id': ja['id']})
+            cfg = self.con.execute("SELECT dados FROM registros WHERE chave = 'colecao:config' AND excluido = 0").fetchone()
+            gestor = (json.loads(cfg['dados']) or {}).get('gestorSetor', '') if cfg else ''
+            t = montar_tarefa_pedido(ped, gestor, quem)
+            chave = 'tarefa:' + t['id']
+            seq = proximo_seq(self.con)
+            self.con.execute('INSERT INTO registros (chave, tipo, id, versao, seq, dados, excluido, atualizado_em, atualizado_por) '
+                             'VALUES (?, ?, ?, 1, ?, ?, 0, ?, ?)',
+                             (chave, 'tarefa', t['id'], seq, json.dumps(t, ensure_ascii=False), agora(), quem))
+            guardar_historico(self.con, 'tarefa', t['id'], t)
+        return self.responder(200, {'ok': True, 'id': t['id'], 'quem': t['quem'], 'prazo': t['prazo']})
 
     def token_atual(self):
         for parte in (self.headers.get('Cookie') or '').split(';'):

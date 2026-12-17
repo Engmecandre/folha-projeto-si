@@ -849,3 +849,22 @@ select.v-aguardando-terceiros { background: #fbd5bc !important; color: #7a2e00 !
 .aba-contador { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 7px;
   margin-left: 6px; border-radius: 999px; background: var(--vermelho); color: #fff; font-size: 15px; font-weight: 800; }
 .menu-sub { font-size: 19px; margin: 18px 0 6px; }
+
+/* ---------- Etapa 5: pedido especial (pedidos.js) ---------- */
+.pedido-box { border: 2px solid #2b6cb0; background: #eef5fd; border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+.pedido-box h3 { font-size: 19px; display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: #1d4f8a; }
+.pedido-dados { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 10px; font-size: 17px; }
+.pedido-dados dt { font-weight: 700; color: var(--texto-2); }
+.pedido-dados dd { margin: 0; }
+.pedido-situacao { font-size: 18px; margin: 6px 0; }
+.pedido-resposta { font-size: 17px; background: #fff; border-radius: 8px; padding: 8px 12px; }
+.pedido-botoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.botao-dec { font-size: 17px; }
+.botao-dec.ativo.dec-viavel { background: #1e7a3c; border-color: #1e7a3c; color: #fff; }
+.botao-dec.ativo.dec-ressalva { background: var(--laranja); border-color: var(--laranja); color: #fff; }
+.botao-dec.ativo.dec-inviavel { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
+strong.dec-viavel { color: #1e7a3c; } strong.dec-ressalva { color: var(--laranja-escuro); } strong.dec-inviavel { color: var(--vermelho); } strong.dec-analise { color: var(--azul); }
+.tabela-pedidos { width: 100%; border-collapse: collapse; font-size: 17px; }
+.tabela-pedidos th, .tabela-pedidos td { text-align: left; padding: 10px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+.tabela-pedidos small { color: var(--texto-2); font-size: 15px; }
+.com-sub { font-size: 24px; margin: 8px 0 12px; }

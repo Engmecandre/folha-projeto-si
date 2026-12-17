@@ -88,6 +88,17 @@ engenharia.suaempresa.com.br {
 }
 ```
 
+## Integração com o sistema de pedidos (TI)
+
+Defina um segredo e inicie o servidor com ele:
+
+```bash
+SI_TOKEN_INTEGRACAO='um-segredo-longo' python3 servidor/servidor.py servir --porta 8080
+```
+
+O sistema de pedidos envia `POST /api/pedido-especial` com `Authorization: Bearer um-segredo-longo`.
+Formato em [`docs/MODELO_DE_DADOS.md`](../docs/MODELO_DE_DADOS.md#contrato-do-pedido-especial-etapa-5).
+
 ## Cópia de segurança
 
 O banco é um único arquivo. Para copiar com o servidor ligado:
