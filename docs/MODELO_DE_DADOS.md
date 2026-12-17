@@ -37,7 +37,7 @@ para a TI ler e integrar com os outros setores.
 
 | Visão | Colunas principais |
 | --- | --- |
-| `v_tarefas` | id, projeto_id, o_que_fazer, responsavel, status, prazo, categoria, tema, origem, aguardando, numero_serie, criada_em, atualizada_em, feita_em, cancelada_em |
+| `v_tarefas` | id, projeto_id, o_que_fazer, responsavel, status, prazo, categoria, tema, origem, aguardando, numero_serie, urgente, natureza (Segurança, Qualidade, Entrega, Custo), criada_em, atualizada_em, feita_em, cancelada_em |
 | `v_projetos` | id, numero, nome, tipo, origem, responsavel, tema, etapa_atual, inicio, prazo, numero_serie |
 | `v_config` | chave, valor (ex.: `gestorSetor`) |
 
@@ -78,7 +78,8 @@ Já previsto no modelo:
   coluna `numero_serie`.
 - `colecao:config.gestorSetor`: o papel que recebe a tarefa "Analisar pedido especial". É um papel,
   não uma pessoa: se mudar de função, troca-se em um só lugar.
-- `historico`: cada linha tem quem, quando (data e hora) e o quê. Pode virar ocorrência do prontuário.
+- `historico`: cada linha tem quem, quando (data e hora) e o quê. `nota = 1` marca a anotação escrita
+  pela pessoa ("Liguei para o fornecedor..."); `nota = 0` é registro automático. Pode virar ocorrência do prontuário.
 
 O contrato do pedido especial (o que o sistema da TI envia e o que volta para o prontuário) será
 combinado na etapa 5.
