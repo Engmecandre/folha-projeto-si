@@ -5,6 +5,28 @@ serve as telas do aplicativo. Usa só o Python 3 que já vem no Linux: nada para
 
 O modelo de dados está explicado em [`docs/MODELO_DE_DADOS.md`](../docs/MODELO_DE_DADOS.md).
 
+## Piloto num computador da Engenharia (Windows), sem depender da TI
+
+1. Instale o Python 3 em [python.org/downloads](https://www.python.org/downloads/). Na instalação, marque
+   **"Add python.exe to PATH"**.
+2. Baixe o repositório (botão verde **Code > Download ZIP** no GitHub) e descompacte numa pasta fixa,
+   por exemplo `C:\SistemaEngenharia`.
+3. Dê dois cliques em `servidor\cadastrar-piloto.bat`. Ele pede uma senha inicial (a mesma para
+   todos) e cadastra Arthur, André, Marcos, Gustavo e Murilo.
+4. Dê dois cliques em `servidor\iniciar-piloto.bat`. A janela mostra o endereço para os colegas,
+   por exemplo `http://192.168.0.15:8080`. Deixe a janela aberta.
+5. Na primeira vez, o Windows pergunta sobre o Firewall: permita em **redes privadas**.
+6. Os colegas abrem o endereço no navegador do computador ou do celular (na mesma rede da fábrica).
+
+O banco fica em `servidor\dados\engenharia.db`. Copie esse arquivo de vez em quando para uma pasta
+segura (com o servidor desligado), ou use o botão **Salvar cópia** do aplicativo.
+
+Neste modo não há HTTPS: os avisos aparecem com o aplicativo aberto. Os avisos com o aplicativo
+fechado chegam quando a TI levar o sistema para o servidor dela, com HTTPS.
+
+Quando o computador for desligado, o sistema fica fora do ar. Para o piloto, use um computador que
+fique ligado no expediente.
+
 ## Instalar no servidor Linux
 
 ```bash

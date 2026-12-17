@@ -29,6 +29,57 @@ const modoServidor = () => arm.modo === 'servidor';
 function quemSou() { return (arm.usuario && arm.usuario.nome) || perfil; }
 
 // =====================================================================
+// Nomes: até 17/12/2026 os dados de exemplo usavam nomes com um algarismo no meio
+// (ex.: "Marc0s"). Ao abrir, troca uma única vez pelo nome certo em tudo o que estiver salvo.
+// =====================================================================
+const NOMES_ANTIGOS = {
+  'Marc0s': 'Marcos',
+  'Raf4el': 'Rafael',
+  'Gust4vo': 'Gustavo',
+  'M4rco': 'Marco',
+  '4rthur': 'Arthur',
+  'Âng3lo': 'Ângelo',
+  'R0naldo': 'Ronaldo',
+  'Di3go': 'Diego',
+  'Ez3quiel': 'Ezequiel',
+  'J3ssica': 'Jéssica',
+  'Júni0r': 'Júnior',
+  'Jo4o': 'João',
+  'J0ssemar': 'Jossemar',
+  'Márc1o': 'Márcio',
+  'D0uglas': 'Douglas',
+  'Al3xandre': 'Alexandre',
+  'Andr3': 'André'
+};
+const RE_NOMES_ANTIGOS = new RegExp('(^|[^\\wÀ-ú])(' + Object.keys(NOMES_ANTIGOS).join('|') + ')(?![\\wÀ-ú])', 'g');
+function trocarNomesAntigos(texto) {
+  return texto.replace(RE_NOMES_ANTIGOS, (_, antes, nome) => antes + NOMES_ANTIGOS[nome]);
+}
+// Percorre o objeto e corrige os textos; devolve true se mudou algo
+function corrigirNomes(obj) {
+  let mudou = false;
+  const andar = (o) => {
+    if (!o || typeof o !== 'object') return;
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === 'string') { const n = trocarNomesAntigos(v); if (n !== v) { o[k] = n; mudou = true; } }
+      else if (v && typeof v === 'object') andar(v);
+    }
+  };
+  andar(obj);
+  return mudou;
+}
+function corrigirNomesSalvos() {
+  corrigirNomes(estado);
+  for (const chave of ['folhaSI.filtroQuem', CHAVE_USUARIO]) {
+    try {
+      const v = localStorage.getItem(chave);
+      if (v && trocarNomesAntigos(v) !== v) localStorage.setItem(chave, trocarNomesAntigos(v));
+    } catch (e) { /* ignora */ }
+  }
+}
+
+// =====================================================================
 // Gestor do setor (papel, não pessoa: se mudar de função, troca aqui)
 // =====================================================================
 function gestorDoSetor() { return (estado && estado.config && estado.config.gestorSetor) || ''; }
@@ -170,6 +221,7 @@ async function carregarDoServidor() {
   arm.seq = r.corpo.seq;
   completarTemas(estado);
   completarConfig(estado);
+  corrigirNomes(estado);   // nomes com algarismo vindos de cópias antigas
   gravarCacheLocal();
   // Campos novos completados ao carregar seguem para o servidor no próximo envio
   enviar();
@@ -381,9 +433,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) busc
 async function prepararArmazenamento() {
   const servidor = await detectarModo();
   if (!servidor) {
+    corrigirNomesSalvos();
     arm.usuario = lerUsuarioLocal();
     carregar();
     completarConfig(estado);
+    if (corrigirNomes(estado)) gravar();
     return;
   }
   if (!arm.usuario) await pedirLogin();

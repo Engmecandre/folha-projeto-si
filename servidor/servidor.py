@@ -63,6 +63,12 @@ def abrir_banco(caminho):
     return con
 
 
+def simplificar(nome):
+    import unicodedata
+    sem = unicodedata.normalize('NFD', str(nome or '')).encode('ascii', 'ignore').decode()
+    return ' '.join(sem.lower().split())
+
+
 def hash_senha(senha, iteracoes=240_000):
     sal = secrets.token_hex(16)
     h = hashlib.pbkdf2_hmac('sha256', senha.encode('utf-8'), sal.encode(), iteracoes).hex()
@@ -256,8 +262,9 @@ class Atendente(http.server.BaseHTTPRequestHandler):
         nome = str(corpo.get('nome') or '').strip()
         senha = str(corpo.get('senha') or '')
         with trava:
-            lin = self.con.execute('SELECT id, nome, perfil, senha_hash FROM usuarios WHERE nome = ? AND ativo = 1',
-                                   (nome,)).fetchone()
+            todos = self.con.execute('SELECT id, nome, perfil, senha_hash FROM usuarios WHERE ativo = 1').fetchall()
+        # "andre", "André" e "ANDRE" entram do mesmo jeito
+        lin = next((x for x in todos if simplificar(x['nome']) == simplificar(nome)), None)
         if not lin or not confere_senha(senha, lin['senha_hash']):
             time.sleep(1.0)  # atrasa tentativas repetidas
             return self.responder(401, {'servidor': MARCA, 'erro': 'Nome ou senha não conferem.'})
@@ -304,11 +311,32 @@ class Atendente(http.server.BaseHTTPRequestHandler):
         return self.responder(200, {'resultados': resultados})
 
 
+def ip_da_rede():
+    """Endereço deste computador na rede local (para os colegas abrirem no navegador)."""
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(('10.255.255.255', 1))   # não envia nada; só descobre a placa de rede usada
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return '127.0.0.1'
+
+
 def servir(banco, endereco, porta, https):
     Atendente.con = abrir_banco(banco)
     Atendente.https = https
     srv = http.server.ThreadingHTTPServer((endereco, porta), Atendente)
-    print(f'Servidor da Engenharia em http://{endereco}:{porta}  (banco: {banco})')
+    n = Atendente.con.execute('SELECT COUNT(*) FROM usuarios WHERE ativo = 1').fetchone()[0]
+    print('=' * 60)
+    print(' Sistema da Engenharia de Produto (SI) - servidor ligado')
+    print(f' Neste computador:  http://localhost:{porta}')
+    print(f' Para os colegas:   http://{ip_da_rede()}:{porta}')
+    print(f' Banco de dados:    {os.path.abspath(banco)}')
+    print(f' Pessoas cadastradas: {n}' + ('   (cadastre com: piloto "Nome 1" "Nome 2" ...)' if n == 0 else ''))
+    print(' Deixe esta janela aberta. Para desligar: Ctrl+C')
+    print('=' * 60)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -319,12 +347,12 @@ def servir(banco, endereco, porta, https):
 # Comandos de administração
 # ---------------------------------------------------------------------
 def pedir_senha():
-    s1 = getpass.getpass('Senha (mínimo 6 caracteres): ')
+    s1 = getpass.getpass('Senha (mínimo 4 caracteres; não aparece enquanto digita): ')
     s2 = getpass.getpass('Repita a senha: ')
     if s1 != s2:
         sys.exit('As senhas não conferem.')
-    if len(s1) < 6:
-        sys.exit('A senha precisa ter pelo menos 6 caracteres.')
+    if len(s1) < 4:
+        sys.exit('A senha precisa ter pelo menos 4 caracteres.')
     return s1
 
 
@@ -339,6 +367,9 @@ def main():
     n = sub.add_parser('usuario-novo', help='cadastra uma pessoa')
     n.add_argument('nome')
     n.add_argument('--perfil', choices=PERFIS, default='Engenharia')
+    pl = sub.add_parser('piloto', help='cadastra várias pessoas de uma vez, com a mesma senha inicial')
+    pl.add_argument('nomes', nargs='+')
+    pl.add_argument('--perfil', choices=PERFIS, default='Engenharia')
     t = sub.add_parser('usuario-senha', help='troca a senha de uma pessoa')
     t.add_argument('nome')
     d = sub.add_parser('usuario-desativar', help='impede a pessoa de entrar (mantém o histórico)')
@@ -355,6 +386,21 @@ def main():
     if a.comando == 'usuarios':
         for x in con.execute('SELECT nome, perfil, ativo FROM usuarios ORDER BY nome'):
             print(f"{x['nome']:<30} {x['perfil']:<12} {'ativo' if x['ativo'] else 'desativado'}")
+        return
+    if a.comando == 'piloto':
+        print('Senha inicial, igual para todos (cada um pode pedir para trocar depois).')
+        senha = pedir_senha()
+        with con:
+            for nome in a.nomes:
+                nome = nome.strip()
+                if not nome:
+                    continue
+                if con.execute('SELECT 1 FROM usuarios WHERE nome = ?', (nome,)).fetchone():
+                    print(f'{nome}: já cadastrado(a), mantido.')
+                    continue
+                con.execute('INSERT INTO usuarios (nome, perfil, senha_hash, criado_em) VALUES (?, ?, ?, ?)',
+                            (nome, a.perfil, hash_senha(senha), agora()))
+                print(f'{nome}: cadastrado(a) com o perfil {a.perfil}.')
         return
     if a.comando == 'usuario-novo':
         if con.execute('SELECT 1 FROM usuarios WHERE nome = ?', (a.nome,)).fetchone():
