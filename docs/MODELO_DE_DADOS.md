@@ -81,8 +81,34 @@ Já previsto no modelo:
 - `historico`: cada linha tem quem, quando (data e hora) e o quê. `nota = 1` marca a anotação escrita
   pela pessoa ("Liguei para o fornecedor..."); `nota = 0` é registro automático. Pode virar ocorrência do prontuário.
 
-O contrato do pedido especial (o que o sistema da TI envia e o que volta para o prontuário) será
-combinado na etapa 5.
+### Contrato do pedido especial (etapa 5)
+
+**O sistema de pedidos envia** `POST /api/pedido-especial`, com o cabeçalho
+`Authorization: Bearer <SI_TOKEN_INTEGRACAO>` (variável de ambiente do servidor) ou com uma sessão aberta:
+
+```json
+{
+  "idPedido": "PED-2027-0012",
+  "numeroSerie": "SI-1234",
+  "modelo": "8.9",
+  "opcionais": ["Ar-condicionado", "Gerador"],
+  "pedido": "Tomada USB extra na cabeceira da cama de casal",
+  "cliente": "opcional",
+  "vendedor": "Nome do vendedor",
+  "registradoEm": "2027-01-12T14:30:00Z",
+  "previsaoProducao": "2027-02-10"
+}
+```
+
+Só `pedido` é obrigatório. O servidor cria a tarefa "Analisar pedido especial" (categoria Pedido especial,
+cor azul) para o **Gestor do setor** (`colecao:config.gestorSetor`), com prazo de 3 dias úteis (ou a
+previsão de produção, se vier antes). `idPedido` repetido não cria tarefa nova.
+Resposta: `{"ok": true, "id": "<tarefa>", "quem": "Arthur", "prazo": "2027-01-15"}`.
+
+**O que volta para o prontuário**: `GET /api/pedidos-especiais?numeroSerie=SI-1234` (mesmo cabeçalho)
+ou a visão `v_pedidos_especiais`: responsável, status, `decisao` (`viavel`, `ressalva`, `inviavel` ou vazio =
+em análise), `resposta` (frase para o vendedor), `decidido_por`, `decidido_em` e, se virou projeto, `projeto_id`.
+O histórico da tarefa (tabela `historico`, `entidade_id` = `tarefa_id`) completa o prontuário.
 
 ## Como migrar para o servidor da empresa
 

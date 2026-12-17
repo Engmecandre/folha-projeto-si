@@ -135,3 +135,35 @@ CREATE VIEW v_config AS
 SELECT j.key AS chave, j.value AS valor
 FROM registros r, json_each(r.dados) j
 WHERE r.chave = 'colecao:config' AND r.excluido = 0;
+
+-- Pedidos especiais e a resposta da Engenharia (para o prontuário do veículo).
+DROP VIEW IF EXISTS v_pedidos_especiais;
+CREATE VIEW v_pedidos_especiais AS
+SELECT
+  t.id                                                   AS tarefa_id,
+  t.projeto_id                                           AS projeto_id,
+  json_extract(t.pe, '$.idPedido')                       AS id_pedido,
+  t.numero_serie                                         AS numero_serie,
+  json_extract(t.pe, '$.modelo')                         AS modelo,
+  json_extract(t.pe, '$.opcionais')                      AS opcionais,
+  json_extract(t.pe, '$.texto')                          AS pedido,
+  json_extract(t.pe, '$.vendedor')                       AS vendedor,
+  json_extract(t.pe, '$.registradoEm')                   AS registrado_em,
+  json_extract(t.pe, '$.previsaoProducao')               AS previsao_producao,
+  t.responsavel                                          AS responsavel,
+  t.status                                               AS status,
+  NULLIF(json_extract(t.pe, '$.decisao'), '')            AS decisao,
+  json_extract(t.pe, '$.resposta')                       AS resposta,
+  json_extract(t.pe, '$.decididoPor')                    AS decidido_por,
+  json_extract(t.pe, '$.decididoEm')                     AS decidido_em
+FROM (
+  SELECT r.id, NULL AS projeto_id, json_extract(r.dados, '$.numeroSerie') AS numero_serie,
+         json_extract(r.dados, '$.quem') AS responsavel, json_extract(r.dados, '$.status') AS status,
+         json_extract(r.dados, '$.pedidoEspecial') AS pe
+  FROM registros r WHERE r.tipo = 'tarefa' AND r.excluido = 0
+  UNION ALL
+  SELECT json_extract(j.value, '$.id'), r.id, json_extract(j.value, '$.numeroSerie'),
+         json_extract(j.value, '$.quem'), json_extract(j.value, '$.status'), json_extract(j.value, '$.pedidoEspecial')
+  FROM registros r, json_each(r.dados, '$.b5_plano') j WHERE r.tipo = 'projeto' AND r.excluido = 0
+) t
+WHERE t.pe IS NOT NULL;

@@ -977,8 +977,10 @@ function renderComercial() {
     <section class="comercial">
       <div class="barra-titulo"><div>
         <h1>Visão Comercial</h1>
-        <p class="sub">Em linguagem simples: o que pode ser dito ao cliente, levado à feira e vendido. Somente leitura.</p>
+        <p class="sub">Em linguagem simples: o que pode ser dito ao cliente, levado à feira e vendido.</p>
       </div></div>
+      ${pedidosComercialHTML()}
+      <h2 class="com-sub">Projetos</h2>
       <div class="com-lista">
         ${lista.map(p => `
           <article class="com-item">
