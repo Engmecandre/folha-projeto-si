@@ -92,3 +92,13 @@ Duas formas, escolha da TI:
    pelas rotas equivalentes do sistema da TI (mesmos caminhos e formatos acima). O aplicativo não muda.
 2. **Tabelas próprias da TI**: ler e gravar pelas mesmas rotas, convertendo para as tabelas da
    empresa. O aplicativo também não muda, desde que as rotas e o JSON sejam os mesmos.
+
+## Avisos (etapa 4)
+
+- O aplicativo é instalável (`manifest.webmanifest`, `sw.js`) no Android e no Windows.
+- Hoje os avisos são gerados no próprio navegador, só no expediente (seg. a sex., 8h às 12h e 13h às 17h),
+  enquanto o aplicativo está aberto (pode ficar minimizado): resumo do dia, tarefa nova para a pessoa e,
+  para o Gestor do setor, tarefas da equipe que passaram a "precisar de ajuda". Regras em `avisos.js` e `meudia.js`.
+- Para avisar com o aplicativo **fechado**, o servidor da TI precisa enviar **Web Push** (padrão aberto, gratuito,
+  usa o serviço de avisos do próprio navegador). O `sw.js` já recebe a mensagem no formato
+  `{"titulo": "...", "corpo": "...", "url": "#/meudia", "tag": "resumo"}`. Exige HTTPS e chaves VAPID no servidor.
