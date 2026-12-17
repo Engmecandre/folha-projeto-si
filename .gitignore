@@ -5,3 +5,8 @@
 Thumbs.db
 desktop.ini
 .claude/settings.local.json
+servidor/dados/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/

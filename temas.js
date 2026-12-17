@@ -227,7 +227,7 @@ function mudarCampoTema(el, final) {
   if (['s', 'i', 'f'].includes(campo)) {
     const depois = notaTema(tm);
     tm.historico = tm.historico || [];
-    tm.historico.unshift({ quem: perfil, quando: new Date().toISOString(), oQue: `Nota ${antes ?? '—'} → ${depois ?? '—'}` });
+    tm.historico.unshift({ quem: quemSou(), quando: new Date().toISOString(), oQue: `Nota ${antes ?? '—'} → ${depois ?? '—'}` });
     aviso(`${tm.nome}: nota ${depois ?? '—'} · ${NOME_COR[corTema(tm)]}. As tarefas do tema já mudaram de lugar no Kanban.`);
   } else if (campo === 'ativo') {
     aviso(tm.ativo ? `Tema ${tm.nome} reativado.` : `Tema ${tm.nome} encerrado: as tarefas dele ficam sem cor.`);
