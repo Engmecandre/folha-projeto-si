@@ -47,8 +47,12 @@ function criarTarefasPlano() {
     const t = tarefaVazia();
     const criada = (inicio || '2026-12-04') + 'T08:00:00';
     const feita = status === 'Feito' ? (prazo || inicio || '2026-12-04') + 'T17:00:00' : '';
+    const cancelada = status === 'Cancelada';
     Object.assign(t, {
-      oQueFazer: oQue, quem, status, prazo: prazo || '', tema,
+      oQueFazer: oQue, quem, status: cancelada ? 'A fazer' : status, prazo: prazo || '', tema,
+      itemPlano: item, progresso: cancelada ? '' : (status === 'Feito' ? 100 : progresso || 0),
+      cancelada: cancelada ? (andamento || 'Cancelada na reunião do comitê') : '',
+      canceladaEm: cancelada ? '2026-12-04T17:00:00' : '',
       categoria: 'Qualidade e reclamação',
       obs: `Plano de Ação da Qualidade, item ${item}.` + (progresso && status !== 'Feito' ? ` Progresso em 07/12: ${progresso}%.` : '') + (andamento ? `\n${andamento}` : ''),
       origem: 'plano-04dez',
@@ -64,6 +68,7 @@ function criarTarefasPlano() {
 // Gerado a partir da planilha "Plano de Ação - Qualidade" (reunião de 04/12/2026).
 // Nomes com uma letra trocada por número e sem nomes de clientes (repositório público).
 // [item, tema, o que fazer, quem, status, início, prazo, progresso %, andamento]
+// status "Cancelada": entra cancelada, com o andamento como motivo (3.13 e 3.17, incluídas em 18/12/2026).
 const ACOES_PLANO_04DEZ = [
   ["1.1", "sapatas", "Realizar reunião presencial com a Toco Metalúrgica (Júnior), levando pauta escrita: melhoria do produto e bancada de teste das mangueiras.", "Ângelo / André", "Feito", "2026-10-30", "2026-11-16", 100, "Feita reunião com Júnior da TOCO em 16/11, às 14h. Passado os 4 problemas recorrentes das sapatas: Ruído/Trepidação, Sapatas Cedendo, Haste caindo e Vazamentos"],
   ["1.2 (1A)", "sapatas", "Ruído/trepidação: discutir com o fornecedor melhorias adicionais (mancais/usinagem já melhorados; avaliar redução de vazão ou de rotação, pois o motor é superdimensionado).", "Rafael", "Em andamento", "2026-10-14", "", 75, "Fornecedor alega ter melhorado a usinagem e as gaxetas, sem assumir compromisso de melhoria. Passa a item de acompanhamento pelo Pós-Vendas (Rafael); se surgirem novas reclamações, o plano de ação é reaberto."],
@@ -93,9 +98,11 @@ const ACOES_PLANO_04DEZ = [
   ["3.10 (B1)", "infiltracoes", "Calhas do teto: investigar a causa da cura inadequada da cola estrutural (junta flexível – falha de mistura ou de catalisador).", "Marco", "Feito", "2026-10-30", "2026-12-11", 100, "Identificado falta de lixaçãoe limpeza nas calhas e demais peças que tiveram problemas de colagem. Necessário incluir atividade em lista de procedimentos críticos que deverão sofrer auditagem na linha de produção."],
   ["3.11 (B2/D1)", "infiltracoes", "Desenvolver passa-fio estanque para o teto e verificar a posição das subidas dos fios.", "André", "Em andamento", "2026-10-14", "2026-12-11", 75, "Projeto enviado à RB Injetados para orçamento (modelo impresso em 3D). Consultada a FDL Trading sobre importação de modelos padrão; aguardando retorno. Retorno janeiro/2027. Mandar cotação para outra empresa de Caxias/Galópolis. Ver para a solução andar mair rápido!"],
   ["3.12 (B2/D1)", "infiltracoes", "Mudar o projeto para levar os cabos do ar-condicionado por eletrodutos internos no teto.", "Marcos", "Em andamento", "2026-10-30", "2026-12-11", 25, "Não iniciado (previsto para a semana, não foi possível). Começar pelos modelos de maior volume. Arthur vai cobrar finalização da ação."],
+  ["3.13 (B3)", "infiltracoes", "Definir se a vedação das bordas do teto com hidroasfalto é necessária.", "Marco / Arthur", "Cancelada", "2026-10-14", "2026-12-11", 0, "Sem definição. Custo baixo, mas Arthur considera desnecessário se a vedação e o backup forem garantidos."],
   ["3.14 (C1)", "infiltracoes", "Montar a lista de 15 a 20 operações críticas da fábrica para auditoria de processo (calhas, teto, claraboias, mangueiras hidráulicas etc.).", "Ronaldo / Marco", "Em andamento", "2026-11-13", "2026-12-11", 25, "A Engenharia de Processos monta o formulário de auditoria; Marco define como fazer (foto do operador consolidada no formulário). Começar por calhas e claraboias e incluir limpeza/crimpagem das mangueiras. Já há um líder de processo (Douglas) controlando a colagem de calhas/teto na linha."],
   ["3.15 (C1)", "infiltracoes", "Implantar o registro fotográfico, pelo operador, da aplicação do adesivo butílico nas claraboias.", "Marco", "Em andamento", "2026-10-14", "2026-12-11", 25, "Ideia: foto feita pelo operador, consolidada no formulário de auditoria (3.14). Ainda não combinado com os operadores."],
   ["3.16 (C2)", "infiltracoes", "Backup nas claraboias com anel O-ring: conferir o material recebido e testar.", "Marco", "Em andamento", "2026-10-14", "2026-11-20", 50, "Autotravi demorou; itens pedidos à Casa das Gaxetas já comprados e recebidos. Conceito: O-ring de 8 mm no último filete, arruelas espaçadoras para não deformar o flange plástico no aparafusamento e maior espessura de butil nos primeiros filetes."],
+  ["3.17 (E1)", "infiltracoes", "Prever backup na junção alcova/teto (calha/anteparo com dreno).", "Marcos", "Cancelada", "2026-10-14", "", 0, "Discutido em 13/11: solução cara e complexa, com risco de mascarar o problema. Sem definição."],
   ["3.19 (F1)", "infiltracoes", "Cabine de chuveiros para teste de estanqueidade: executar.", "Ronaldo", "A fazer", "2026-10-14", "", 0, "Fica para 2027: infraestrutura ocupada com prioridades de segurança. Sem data definida. Ronaldo vai encontrar empresa para desenvolver o projeto. Simular chuva de 150 mm/hora."],
   ["3.20", "infiltracoes", "Identificar a causa raiz do veículo que voltou a infiltrar após o reparo (série 1212) (hipóteses: calha sob a placa solar, câmera e claraboia da sala).", "Rafael / Diego", "Feito", "2026-11-13", "2026-12-11", 100, "Em 04/12: investigação em andamento. O Pós-Vendas não encontrou infiltração e levantou a hipótese de condensação (umidade no forro). Outras hipóteses: calha sob a placa solar, câmera e claraboia."],
   ["3.21", "infiltracoes", "Teste de água do checklist final antes e depois do test drive, para verificar se as torções da carroceria na rodagem abrem vazamentos.", "André / Ezequiel", "Feito", "2026-12-04", "2026-12-04", 100, "Em uso no checklist da Qualidade; Ezequiel e responsáveis orientados."],
