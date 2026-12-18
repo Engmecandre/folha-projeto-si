@@ -20,6 +20,7 @@ const CHAVE_AVISOS = 'folhaSI.avisos';   // por pessoa: dia do último resumo, t
 
 function dentroDoExpediente(d = new Date()) {
   if (!EXPEDIENTE.dias.includes(d.getDay())) return false;
+  if (typeof emFerias === 'function' && emFerias(isoDe(d))) return false;   // ferias.js: sem avisos nas férias coletivas
   const m = d.getHours() * 60 + d.getMinutes();
   return EXPEDIENTE.faixas.some(([a, b]) => m >= a && m < b);
 }
