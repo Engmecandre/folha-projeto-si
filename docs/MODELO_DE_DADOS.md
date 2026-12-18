@@ -37,11 +37,12 @@ para a TI ler e integrar com os outros setores.
 
 | Visão | Colunas principais |
 | --- | --- |
-| `v_tarefas` | id, projeto_id, o_que_fazer, responsavel, status, prazo, categoria, tema, origem, aguardando, numero_serie, urgente, natureza (Segurança, Qualidade, Entrega, Custo), criada_em, atualizada_em, feita_em, cancelada_em |
+| `v_tarefas` | id, projeto_id, o_que_fazer, responsavel, status, prazo, categoria, tema, origem, aguardando, numero_serie, urgente, natureza (Segurança, Qualidade, Entrega, Custo), origem_tipo (setor, qualidade, externo), origem_setor (quem pediu, quando externo), criada_em, atualizada_em, feita_em, cancelada_em |
 | `v_projetos` | id, numero, nome, tipo, origem, responsavel, tema, etapa_atual, inicio, prazo, numero_serie |
 | `v_config` | chave, valor (ex.: `gestorSetor`) |
 
 `v_tarefas` junta as tarefas de rotina e as tarefas do bloco 5 de cada projeto.
+`origem_tipo` vazio = tarefa antiga: o app deduz (pedido especial ou origem "Comercial…" = externo; origem "plano-…" = qualidade; tarefa de projeto com origem Direção/Comercial/Pós-Vendas/Pedido de cliente = externo; o resto = setor). Ver `origemTipoDe` em `tarefas.js`.
 
 ## Como o aplicativo conversa com o servidor
 

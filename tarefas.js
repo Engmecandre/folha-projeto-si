@@ -39,11 +39,47 @@ const FILTROS_RAPIDOS = [
   ['semPrazo', 'Sem prazo', 'tfSemPrazo'],
   ['depois', 'Depois (esperam outra)', 'tfDepois']
 ];
-const filtrosTarefa = { quem: lerFiltroQuem(), projeto: '', tema: '', busca: '', rapidos: {} };
+// Origem da tarefa (de onde veio o pedido): [valor, texto]
+const ORIGENS_TAREFA = [
+  ['setor', 'Setor'],
+  ['qualidade', 'Comitê Qualidade'],
+  ['externo', 'Cliente/Terceiro']
+];
+// Quem pediu, quando a origem é Cliente/Terceiro
+const SOLICITANTES = ['Comercial', 'Compras', 'Direção', 'Pós-Vendas', 'Produção', 'Cliente', 'Fornecedor', 'Outro setor'];
+const ORIGENS_PROJETO_EXTERNAS = ['Direção', 'Comercial', 'Pós-Vendas', 'Pedido de cliente'];
+
+const filtrosTarefa = { quem: lerFiltroQuem(), origem: '', projeto: '', tema: '', busca: '', rapidos: {} };
 function lerFiltroQuem() { try { return localStorage.getItem(CHAVE_FILTRO_QUEM) || ''; } catch (e) { return ''; } }
 function gravarFiltroQuem(v) { try { localStorage.setItem(CHAVE_FILTRO_QUEM, v); } catch (e) { /* ignora */ } }
+// Ao entrar: cada pessoa já vê só as suas tarefas; o gestor do setor vê todas.
+// Dá para trocar para "Todos" no filtro Quem a qualquer momento.
+function aplicarFiltroDeEntrada() {
+  const eu = typeof arm !== 'undefined' && arm.usuario ? arm.usuario.nome : '';
+  const gestor = typeof gestorDoSetor === 'function' ? gestorDoSetor() : '';
+  const ehGestor = eu && gestor && classeDe(eu) === classeDe(gestor);
+  filtrosTarefa.quem = !eu || ehGestor ? '' : eu;
+  gravarFiltroQuem(filtrosTarefa.quem);
+}
+// Setor / Comitê Qualidade / Cliente-Terceiro. Tarefas antigas sem a escolha são deduzidas:
+// pedido especial ou vinda do Comercial = Cliente/Terceiro; ação do Plano de Qualidade = Comitê;
+// tarefa de projeto pedido pela Direção, Comercial ou Pós-Vendas = Cliente/Terceiro; o resto = Setor.
+function origemTipoDe(t, p) {
+  if (ORIGENS_TAREFA.some(([v]) => v === t.origemTipo)) return t.origemTipo;
+  if (t.pedidoEspecial || /^comercial/i.test(t.origem || '')) return 'externo';
+  if (/^plano-/.test(t.origem || '')) return 'qualidade';
+  if (p && ORIGENS_PROJETO_EXTERNAS.includes(p.origem)) return 'externo';
+  return 'setor';
+}
+function textoOrigem(t, p) {
+  const tipo = origemTipoDe(t, p);
+  const nome = (ORIGENS_TAREFA.find(([v]) => v === tipo) || [, ''])[1];
+  let quem = t.origemSetor;
+  if (!quem && tipo === 'externo') quem = t.pedidoEspecial || /^comercial/i.test(t.origem || '') ? 'Comercial' : (p ? p.origem : '');
+  return quem && tipo === 'externo' ? `${nome}: ${quem}` : nome;
+}
 function limparFiltrosTarefa() {
-  Object.assign(filtrosTarefa, { quem: '', projeto: '', tema: '', busca: '', rapidos: {} });
+  Object.assign(filtrosTarefa, { quem: '', origem: '', projeto: '', tema: '', busca: '', rapidos: {} });
   gravarFiltroQuem('');
 }
 let tarefaArrastada = null;
@@ -61,6 +97,7 @@ function tarefaVazia() {
   return {
     id: novoIdTarefa(), oQueFazer: '', quem: '', prazo: '', status: 'A fazer',
     categoria: '', prioridade: '', tema: '', origem: '', aguardando: '', obs: '',
+    origemTipo: '', origemSetor: '',   // Setor / Comitê Qualidade / Cliente-Terceiro (e quem pediu)
     dependeDe: '', cancelada: '', canceladaEm: '',
     numeroSerie: '',   // número de série do veículo (prontuário), quando a tarefa for de um carro
     urgente: false, natureza: '', triagem: {},   // colaborar.js
@@ -103,6 +140,7 @@ function acharTarefa(id) {
 function nomesDe(quem) { return String(quem || '').split(/\s*[\/,;]\s*|\s+e\s+/).map(x => x.trim()).filter(x => x && x !== 'Todos'); }
 function pessoasConhecidas() {
   const s = new Set(PESSOAS_PADRAO);
+  if (typeof arm !== 'undefined' && arm.usuario && arm.usuario.nome) s.add(arm.usuario.nome);
   const add = (q) => nomesDe(q).forEach(n => s.add(n));
   estado.projetos.forEach(p => { add(p.responsavel); p.b5_plano.forEach(t => add(t.quem)); });
   estado.tarefas.forEach(t => add(t.quem));
@@ -208,6 +246,8 @@ function renderTarefas() {
       <div class="filtros">
         <label class="filtro" data-ajuda="tFiltroQuem"><span>Quem</span>
           <select id="tf-quem"><option value="">Todos</option>${pessoas.map(n => `<option ${filtrosTarefa.quem === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <label class="filtro" data-ajuda="tFiltroOrigem"><span>Origem</span>
+          <select id="tf-origem"><option value="">Todas</option>${ORIGENS_TAREFA.map(([v, txt]) => `<option value="${v}" ${filtrosTarefa.origem === v ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></label>
         <label class="filtro" data-ajuda="tFiltroTema"><span>Tema</span>
           <select id="tf-tema"><option value="">Todos</option>${temasOrdenados(estado.temas || []).map(tm => `<option value="${tm.id}" ${filtrosTarefa.tema === tm.id ? 'selected' : ''}>${esc(rotuloTema(tm))}</option>`).join('')}</select></label>
         <label class="filtro" data-ajuda="tFiltroProjeto"><span>Projeto</span>
@@ -237,6 +277,7 @@ function passaFiltroTarefa({ t, p }) {
   // Próximas ações: a tarefa que espera outra fica em "Depois" e só aparece com o botão "Depois"
   if (!!r.depois !== estaBloqueada(t)) return false;
   if (f.quem && !nomesDe(t.quem).includes(f.quem)) return false;
+  if (f.origem && origemTipoDe(t, p) !== f.origem) return false;
   if (f.projeto === ROTINA && p) return false;
   if (f.projeto && f.projeto !== ROTINA && (!p || p.id !== f.projeto)) return false;
   if (f.tema) { const tm = temaDaTarefa(t, p); if (!tm || tm.id !== f.tema) return false; }
@@ -251,7 +292,7 @@ function passaFiltroTarefa({ t, p }) {
   if (f.busca) {
     const termo = classeDe(f.busca).replace(/-/g, ' ').trim();
     const tm = temaDaTarefa(t, p);
-    const alvo = classeDe([t.oQueFazer, t.quem, t.categoria, t.aguardando, t.obs, tm ? tm.nome : '', p ? p.numero + ' ' + p.nome : 'rotina suporte'].join(' ')).replace(/-/g, ' ');
+    const alvo = classeDe([t.oQueFazer, t.quem, t.categoria, textoOrigem(t, p), t.aguardando, t.obs, tm ? tm.nome : '', p ? p.numero + ' ' + p.nome : 'rotina suporte'].join(' ')).replace(/-/g, ' ');
     if (termo && !alvo.includes(termo)) return false;
   }
   return true;
@@ -319,7 +360,7 @@ function renderQuadroTarefas() {
   const nDepois = todas.filter(x => estaBloqueada(x.t)).length;
   const vencidas = abertas.filter(x => estaAtrasada(x.t)).length;
   const paradas = abertas.filter(x => estaParada(x.t)).length;
-  const filtrado = filtrosTarefa.quem || filtrosTarefa.projeto || filtrosTarefa.tema || filtrosTarefa.busca || Object.values(filtrosTarefa.rapidos).some(Boolean);
+  const filtrado = filtrosTarefa.quem || filtrosTarefa.origem || filtrosTarefa.projeto || filtrosTarefa.tema || filtrosTarefa.busca || Object.values(filtrosTarefa.rapidos).some(Boolean);
   const anteriores = meses.slice(1);
   $('#resumo-tarefas').innerHTML = `
     <span><strong>${abertas.length}</strong> ${abertas.length === 1 ? 'aberta' : 'abertas'}</span>
@@ -451,6 +492,17 @@ function moverTarefa(id, novo) {
   }
 }
 
+function origemCamposHTML(t, p, dis) {
+  const tipo = origemTipoDe(t, p);
+  const pedido = t.origemSetor || (tipo === 'externo' ? (t.pedidoEspecial || /^comercial/i.test(t.origem || '') ? 'Comercial' : '') : '');
+  const lista = SOLICITANTES.includes(pedido) || !pedido ? SOLICITANTES : [pedido, ...SOLICITANTES];
+  return `
+        <label class="campo" data-ajuda="tOrigem"><span class="rotulo">Origem</span>
+          <select id="tp-origemTipo" data-t="origemTipo" ${dis}>${ORIGENS_TAREFA.map(([v, txt]) => `<option value="${v}" ${tipo === v ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></label>
+        ${tipo === 'externo' ? `<label class="campo" data-ajuda="tOrigemSetor"><span class="rotulo">Quem pediu</span>
+          <select id="tp-origemSetor" data-t="origemSetor" ${dis}><option value="">Escolha...</option>${lista.map(x => `<option ${pedido === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}`;
+}
+
 function abrirTarefa(id, focoId) {
   const a = acharTarefa(id);
   if (!a || (a.p && !visivel(a.p))) return;
@@ -486,6 +538,7 @@ function abrirTarefa(id, focoId) {
             ${temasOrdenados((estado.temas || []).filter(x => x.ativo !== false || x.id === t.tema)).map(x => `<option value="${x.id}" ${t.tema === x.id ? 'selected' : ''}>${esc(x.nome)}${notaTema(x) !== null ? ' · ' + notaTema(x) : ''}</option>`).join('')}</select></label>
         <label class="campo" data-ajuda="tPrioridade"><span class="rotulo">Cor (prioridade)</span>
           <select id="tp-prioridade" data-t="prioridade" ${dis}>${PRIORIDADES.map(([v, txt]) => `<option value="${v}" ${t.prioridade === v ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></label>
+        ${origemCamposHTML(t, p, dis)}
       </div>
       ${pessoaBotoesHTML(t)}
       <p class="painel-prioridade" id="tp-prioridade-txt">${seloCor(pr.cor)} ${esc(textoPrioridade(pr))}</p>
@@ -561,6 +614,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.id === 'tf-quem') { filtrosTarefa.quem = el.value; gravarFiltroQuem(el.value); renderQuadroTarefas(); return; }
+  if (el.id === 'tf-origem') { filtrosTarefa.origem = el.value; renderQuadroTarefas(); return; }
   if (el.id === 'tf-tema') { filtrosTarefa.tema = el.value; renderQuadroTarefas(); return; }
   if (el.id === 'tf-projeto') { filtrosTarefa.projeto = el.value; renderQuadroTarefas(); return; }
   if (!tarefaAberta || !podeEditar()) return;
@@ -568,7 +622,7 @@ document.addEventListener('change', ev => {
   if (el.dataset.t) {
     const a = acharTarefa(tarefaAberta);
     if (!a) return;
-    const nomes = { oQueFazer: 'o texto', quem: 'quem', prazo: 'o prazo', categoria: 'a categoria', prioridade: 'a cor', tema: 'o tema', dependeDe: 'a tarefa anterior', aguardando: 'de quem depende', obs: 'as observações', natureza: 'o impacto principal' };
+    const nomes = { oQueFazer: 'o texto', quem: 'quem', prazo: 'o prazo', categoria: 'a categoria', prioridade: 'a cor', tema: 'o tema', dependeDe: 'a tarefa anterior', aguardando: 'de quem depende', obs: 'as observações', natureza: 'o impacto principal', origemTipo: 'a origem', origemSetor: 'quem pediu' };
     if (['tema', 'prioridade', 'categoria'].includes(el.dataset.t) && $('#tp-prioridade-txt')) {
       const pr = prioridadeDe(a.t, a.p);
       $('#tp-prioridade-txt').innerHTML = `${seloCor(pr.cor)} ${esc(textoPrioridade(pr))}`;
@@ -578,8 +632,9 @@ document.addEventListener('change', ev => {
       salvar(); abrirTarefa(a.t.id, 'tp-dependeDe');
       return;
     }
-    registrarTarefa(a.t, `Alterou ${nomes[el.dataset.t] || el.dataset.t}${['quem', 'prazo', 'categoria', 'prioridade', 'tema', 'natureza'].includes(el.dataset.t) && el.value ? ': ' + (el.dataset.t === 'prazo' ? fmtData(el.value) : el.dataset.t === 'tema' ? (temaPorId(el.value) || {}).nome : el.value) : ''}`);
+    registrarTarefa(a.t, `Alterou ${nomes[el.dataset.t] || el.dataset.t}${['quem', 'prazo', 'categoria', 'prioridade', 'tema', 'natureza', 'origemSetor'].includes(el.dataset.t) && el.value ? ': ' + (el.dataset.t === 'prazo' ? fmtData(el.value) : el.dataset.t === 'tema' ? (temaPorId(el.value) || {}).nome : el.value) : el.dataset.t === 'origemTipo' ? ': ' + textoOrigem(a.t, a.p) : ''}`);
     salvar();
+    if (el.dataset.t === 'origemTipo') abrirTarefa(a.t.id, el.value === 'externo' ? 'tp-origemSetor' : 'tp-origemTipo');
   }
 });
 

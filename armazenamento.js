@@ -415,6 +415,8 @@ document.addEventListener('click', async ev => {
       try { localStorage.setItem(CHAVE_USUARIO, JSON.stringify(arm.usuario)); } catch (e) { /* ignora */ }
       fecharModal();
       renderUsuarioTopo();
+      aplicarFiltroDeEntrada();
+      if (document.body.dataset.tela === 'tarefas') renderTarefas();
       aviso(`Olá, ${nome}. Seu nome vai no histórico do que você fizer.`);
       break;
     }
