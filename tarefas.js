@@ -217,6 +217,7 @@ function renderTarefas() {
           <p class="sub">O dia a dia da Engenharia, com as prioritárias no topo. ${ed ? 'Arraste a tarefa para mudar o status. No celular, toque na tarefa.' : 'Toque numa tarefa para ver os detalhes.'}
             Projetos grandes ficam no <a href="#/mural">Mural de projetos</a>; as notas dos temas, em <a href="#/temas">Prioridades</a>.</p>
         </div>
+        ${ed ? `<button class="botao-sec" data-acao="fe-abrir" data-ajuda="feriasColetivas">${icone('calendario')} Férias coletivas</button>` : ''}
         <a class="botao-sec" href="#/revisao" data-acao="rev-abrir" data-quem="${esc(filtrosTarefa.quem)}" data-ajuda="revisaoSemanal">${icone('check')} Revisão semanal</a>
       </div>
 
