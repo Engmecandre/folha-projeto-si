@@ -1408,6 +1408,7 @@ async function iniciar() {
     $('#status-salvo').className = 'status-salvo salvo';
   }
   renderUsuarioTopo();
+  aplicarFiltroDeEntrada();   // tarefas.js: cada um entra vendo as suas; gestor vê todas
   window.addEventListener('hashchange', rotear);
   rotear();
   if (!modoServidor() && !arm.usuario) pedirNomeLocal();
