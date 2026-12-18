@@ -880,3 +880,78 @@ strong.dec-viavel { color: #1e7a3c; } strong.dec-ressalva { color: var(--laranja
 .amostra-botoes { display: flex; flex-wrap: wrap; gap: 10px; }
 .amostra-botoes .botao-sec { font-size: 18px; padding: 12px 16px; }
 .amostra-fechar { margin-top: 8px; }
+
+/* ---------- Reunião do Comitê de Qualidade (reuniao.js) ---------- */
+.reuniao .sub { max-width: 900px; }
+.reuniao-faltam { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; justify-content: space-between;
+  background: #fff7e6; border: 2px solid var(--laranja); border-radius: 10px; padding: 12px 16px; margin: 0 0 16px; font-size: 18px; }
+.reuniao-faltam p { margin: 0; }
+.reuniao-filtros { background: #fff; border-radius: 12px; padding: 14px 16px 2px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.reuniao-filtros .filtros-rapidos { margin: 0 0 12px; align-items: center; }
+.rotulo-grupo { font-weight: 700; min-width: 90px; font-size: 17px; }
+.reuniao-titulo-sec { font-size: 24px; margin: 22px 0 10px; }
+.reuniao-conta { font-size: 16px; font-weight: 600; color: var(--texto-2, #444); margin-left: 8px; }
+.tabela-rolagem { overflow-x: auto; }
+.tabela-reuniao { width: 100%; border-collapse: collapse; background: #fff; font-size: 17px; }
+.tabela-reuniao th, .tabela-reuniao td { border: 1px solid #c9d1dd; padding: 8px 10px; vertical-align: top; text-align: left; }
+.tabela-reuniao thead th { background: var(--azul); color: #fff; position: sticky; top: 0; }
+.resumo-reuniao td:not(:first-child), .resumo-reuniao th:not(:first-child) { text-align: center; }
+.linha-total td { font-weight: 700; background: #eef2f8; }
+.num-alerta { color: var(--vermelho); font-weight: 700; }
+.linha-tema th { background: #dfe7f3; color: var(--azul); font-size: 18px; text-align: left; }
+.nota-tema { font-weight: 600; font-size: 15px; margin-left: 6px; }
+.col-item { white-space: nowrap; font-weight: 700; width: 1%; }
+.col-acao { min-width: 280px; }
+.link-acao { font-size: 17px; text-align: left; font-weight: 600; padding: 0; }
+.col-quem { min-width: 120px; }
+.col-prog { min-width: 120px; }
+.col-prazo { white-space: nowrap; }
+.col-sit small { display: block; margin-top: 4px; font-size: 14px; color: var(--texto-2, #444); }
+.col-and { min-width: 280px; font-size: 16px; }
+.col-and p { margin: 0 0 6px; white-space: pre-line; }
+.col-and p:last-child { margin-bottom: 0; }
+.barra-prog { display: block; height: 10px; background: #e6e9ee; border-radius: 5px; overflow: hidden; margin-bottom: 6px; }
+.barra-prog span { display: block; height: 100%; background: var(--azul); }
+.sel-prog { font-size: 16px; padding: 4px 6px; }
+.chip-origem, .chip-urgente { display: inline-block; margin: 4px 6px 0 0; padding: 1px 8px; border-radius: 10px; font-size: 13px; font-weight: 700; background: #eef2f8; color: var(--azul); }
+.chip-urgente { background: var(--vermelho); color: #fff; }
+.selo-sit { display: inline-block; padding: 3px 10px; border-radius: 12px; font-weight: 700; font-size: 15px; white-space: nowrap; }
+.selo-sit.sit-atrasada { background: var(--vermelho); color: #fff; }
+.selo-sit.sit-andamento { background: var(--amarelo); color: var(--amarelo-txt); }
+.selo-sit.sit-aguardando { background: #fde2c8; color: var(--laranja-escuro); }
+.selo-sit.sit-naoIniciada { background: #e6e9ee; color: #333; }
+.selo-sit.sit-concluida { background: var(--verde); color: var(--verde-txt); }
+.selo-sit.sit-cancelada { background: #f1f1f1; color: #555; text-decoration: line-through; }
+tr.sit-atrasada td.col-prazo { color: var(--vermelho); font-weight: 700; }
+tr.sit-cancelada td { color: #666; }
+.nova-acao-comite { background: #fff; border-radius: 12px; padding: 4px 16px 16px; margin-top: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.nova-acao-grade { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 12px; align-items: end; }
+@media (max-width: 900px) { .nova-acao-grade { grid-template-columns: 1fr; } }
+
+/* Impressão do relatório da reunião (A4 deitada), só nesta tela */
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body[data-tela="reuniao"] > #conteudo { display: block !important; }
+  body[data-tela="reuniao"] #aviso-impressao { display: none !important; }
+  body[data-tela="reuniao"] #conteudo { padding: 0 !important; margin: 0 !important; }
+  body[data-tela="reuniao"] .reuniao-filtros,
+  body[data-tela="reuniao"] .reuniao-faltam,
+  body[data-tela="reuniao"] .nova-acao-comite,
+  body[data-tela="reuniao"] .botoes-mural,
+  body[data-tela="reuniao"] .sel-prog { display: none !important; }
+  body[data-tela="reuniao"] .tabela-reuniao, body[data-tela="reuniao"] .tabela-reuniao td,
+  body[data-tela="reuniao"] .tabela-reuniao .link-acao, body[data-tela="reuniao"] .tabela-reuniao .col-and { font-size: 9pt; }
+  body[data-tela="reuniao"] .tabela-reuniao th { font-size: 9pt; }
+  body[data-tela="reuniao"] .tabela-reuniao .selo-sit { font-size: 8pt; padding: 1px 6px; }
+  body[data-tela="reuniao"] .tabela-reuniao td, body[data-tela="reuniao"] .tabela-reuniao th { padding: 3px 5px; }
+  body[data-tela="reuniao"] .col-acao, body[data-tela="reuniao"] .col-and { min-width: 0; width: 32%; }
+  body[data-tela="reuniao"] .col-quem, body[data-tela="reuniao"] .col-prog { min-width: 0; }
+  body[data-tela="reuniao"] .tabela-reuniao { width: 100%; table-layout: auto; }
+  body[data-tela="reuniao"] .tabela-reuniao thead th { position: static; }
+  body[data-tela="reuniao"] .tabela-reuniao tr { break-inside: avoid; }
+  body[data-tela="reuniao"] .tabela-rolagem { overflow: visible; }
+  body[data-tela="reuniao"] .so-impressao { display: inline !important; }
+  body[data-tela="reuniao"] .link-acao { color: #000; text-decoration: none; }
+  body[data-tela="reuniao"] * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.so-impressao { display: none; }

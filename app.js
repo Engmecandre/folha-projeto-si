@@ -172,6 +172,7 @@ function rotear() {
   if (tela === '' || tela === 'meudia') { renderMeuDia(); marcarAba('meudia'); return; }
   if (tela === 'temas') { renderTemas(); marcarAba('temas'); return; }
   if (tela === 'painel') { renderPainel(); marcarAba('painel'); return; }
+  if (tela === 'reuniao') { renderReuniao(); marcarAba('reuniao'); return; }
   if (tela === 'revisao') { renderRevisao(); marcarAba('tarefas'); return; }
   if (tela === 'tarefa') {
     // #/tarefa/<id> abre o Kanban com o painel da tarefa (usado pelos links "parecidas já concluídas")
@@ -1409,6 +1410,7 @@ async function iniciar() {
   }
   renderUsuarioTopo();
   aplicarFiltroDeEntrada();   // tarefas.js: cada um entra vendo as suas; gestor vê todas
+  completarPlanoAutomatico();   // reuniao.js: ações do Plano de Ação que faltarem (só modo navegador)
   window.addEventListener('hashchange', rotear);
   rotear();
   if (!modoServidor() && !arm.usuario) pedirNomeLocal();

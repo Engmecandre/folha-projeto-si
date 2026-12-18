@@ -98,6 +98,7 @@ function tarefaVazia() {
     id: novoIdTarefa(), oQueFazer: '', quem: '', prazo: '', status: 'A fazer',
     categoria: '', prioridade: '', tema: '', origem: '', aguardando: '', obs: '',
     origemTipo: '', origemSetor: '',   // Setor / Comitê Qualidade / Cliente-Terceiro (e quem pediu)
+    progresso: '', itemPlano: '',      // % (0 a 100) e item do Plano de Ação da Qualidade (reuniao.js)
     dependeDe: '', cancelada: '', canceladaEm: '',
     numeroSerie: '',   // número de série do veículo (prontuário), quando a tarefa for de um carro
     urgente: false, natureza: '', triagem: {},   // colaborar.js
@@ -571,6 +572,7 @@ function fecharTarefa() {
   tarefaAberta = null;
   if (document.body.dataset.tela === 'tarefas') { renderQuadroTarefas(); renderEntrada(); }
   else if (document.body.dataset.tela === 'meudia') renderMeuDia();
+  else if (document.body.dataset.tela === 'reuniao') renderReuniao();
   else if (projetoAberto && proj(projetoAberto)) renderFolha(proj(projetoAberto));
 }
 
